@@ -1,0 +1,320 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}
+    Payroll
+{% endblock %}
+
+{% block page_title %}Payroll Run{% endblock %}
+{% block mobile_page_title %}Payroll{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="page-heading-row">
+        <div>
+            <h2 class="section-title">
+                Payroll run
+            </h2>
+
+            <p class="section-subtitle">
+                Manage employee salary records and monthly payroll.
+            </p>
+        </div>
+
+        {% if request.user.is_superuser %}
+        <a href="/admin/app/payroll/add/" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>Create Payroll (manual)
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="row g-4 mb-4">
+
+        <div class="col-12 col-md-4">
+            <div class="stat-card stat-card-blue">
+                <div class="stat-card-content">
+                    <div class="stat-label">
+                        Payroll Records{% if selected_month %} &middot; {{ selected_month_name }}{% endif %}
+                    </div>
+
+                    <div class="stat-value">
+                        {{ payroll_count|default:"0" }}
+                    </div>
+                </div>
+
+                <div class="stat-icon">
+                    <i class="bi bi-receipt"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="stat-card stat-card-green">
+                <div class="stat-card-content">
+                    <div class="stat-label">
+                        To be paid / Paid
+                    </div>
+
+                    <div class="stat-value">
+                        {{ generated_payroll|default:"0" }} <small class="fs-6 text-muted">/ {{ paid_payroll|default:"0" }}</small>
+                    </div>
+                </div>
+
+                <div class="stat-icon">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <div class="stat-card stat-card-purple">
+                <div class="stat-card-content">
+                    <div class="stat-label">
+                        Total Net Salary
+                    </div>
+
+                    <div class="stat-value money-value">
+                        ₹{{ total_net_salary|default:"0"|floatformat:2 }}
+                    </div>
+                </div>
+
+                <div class="stat-icon">
+                    <i class="bi bi-cash-stack"></i>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {% if can_generate %}
+    <div class="content-card mb-4">
+        <form method="post" action="{% url 'app:payroll_generate' %}" class="filter-row"
+              data-confirm="Generate / recalculate payroll for this month? Paid payrolls stay locked.">
+            {% csrf_token %}
+            <div class="filter-field">
+                <label for="gen_month">Generate payroll for</label>
+                <select name="month" id="gen_month" class="form-select">
+                    {% for month_number, month_name in months %}
+                        <option value="{{ month_number }}" {% if month_number == generate_month %}selected{% endif %}>{{ month_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="gen_year">Year</label>
+                <input type="number" name="year" id="gen_year" class="form-control" value="{{ generate_year }}">
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-gear me-2"></i>Generate Payroll
+                </button>
+            </div>
+        </form>
+        <p class="text-muted small mb-0 mt-2">
+            Uses the current Policy Settings and imported attendance. Re-generating updates
+            Draft/Generated records; records marked Paid are locked.
+        </p>
+    </div>
+    {% endif %}
+
+    <div class="content-card" id="payrollList">
+
+        <form method="get" class="filter-row">
+            <div class="filter-field">
+                <label for="month">Month</label>
+                <select name="month" id="month" class="form-select">
+                    <option value="">All months</option>
+                    {% for month_number, month_name in months %}
+                        <option value="{{ month_number }}" {% if selected_month == month_number %}selected{% endif %}>{{ month_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-field minw-110">
+                <label for="year">Year</label>
+                <input type="number" name="year" id="year" class="form-control" value="{{ selected_year|default_if_none:'' }}" placeholder="2026">
+            </div>
+            <div class="filter-field">
+                <label for="q">Employee</label>
+                <input type="text" name="q" id="q" class="form-control" value="{{ q }}" placeholder="Name or ID">
+            </div>
+            <input type="hidden" name="status" value="{{ selected_status }}">
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel me-2"></i>Filter</button>
+                <a href="{% url 'app:payroll' %}?month=&year=" class="btn btn-light">Show all</a>
+            </div>
+        </form>
+
+        <div class="status-tabs">
+            <a href="?month={{ selected_month|default_if_none:'' }}&year={{ selected_year|default_if_none:'' }}&q={{ q|urlencode }}" class="{% if not selected_status %}active{% endif %}">All ({{ payroll_count }})</a>
+            <a href="?month={{ selected_month|default_if_none:'' }}&year={{ selected_year|default_if_none:'' }}&q={{ q|urlencode }}&status=GENERATED" class="{% if selected_status == 'GENERATED' %}active{% endif %}">Generated - to pay ({{ generated_payroll }})</a>
+            <a href="?month={{ selected_month|default_if_none:'' }}&year={{ selected_year|default_if_none:'' }}&q={{ q|urlencode }}&status=PAID" class="{% if selected_status == 'PAID' %}active{% endif %}">Paid ({{ paid_payroll }})</a>
+            {% if draft_payroll %}<a href="?month={{ selected_month|default_if_none:'' }}&year={{ selected_year|default_if_none:'' }}&q={{ q|urlencode }}&status=DRAFT" class="{% if selected_status == 'DRAFT' %}active{% endif %}">Draft ({{ draft_payroll }})</a>{% endif %}
+        </div>
+
+        {% if can_mark_paid and generated_payroll %}
+        <form method="post" action="{% url 'app:payroll_mark_paid_bulk' %}" id="bulkPaidForm" class="bulk-bar"
+              data-bulk-paid-form>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="month" value="{{ selected_month|default_if_none:'' }}">
+            <input type="hidden" name="year" value="{{ selected_year|default_if_none:'' }}">
+            <input type="hidden" name="q" value="{{ q }}">
+            <span><strong id="selCount">0</strong> selected</span>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="scope" value="selected" class="btn btn-success" id="btnPaySelected" disabled>
+                    <i class="bi bi-check2-square me-1"></i>Mark selected as paid
+                </button>
+                <button type="submit" name="scope" value="filter" class="btn btn-outline-success">
+                    <i class="bi bi-check2-all me-1"></i>Mark all {{ generated_payroll }} generated as paid
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if can_generate and selected_month and selected_year and payroll_count %}
+        <form method="post" action="{% url 'app:payroll_email_slips' %}" class="bulk-bar"
+              data-confirm="Email payslips for {{ selected_month_name }}? Payroll staff get them from the organisation email, contract staff from the second email.">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <input type="hidden" name="month" value="{{ selected_month }}">
+            <input type="hidden" name="year" value="{{ selected_year }}">
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="scope" value="filter">
+            <span><i class="bi bi-envelope me-1"></i>Payslips by email &middot; {{ selected_month_name }}</span>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" name="only_unsent" value="1" class="btn btn-outline-primary">
+                    <i class="bi bi-send me-1"></i>Email slips not sent yet
+                </button>
+                <button type="submit" name="only_unsent" value="0" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-repeat me-1"></i>Email all again
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="payroll-scroll" id="payrollScroll">
+            <table class="table professional-table align-middle">
+                <thead>
+                    <tr>
+                        <th class="col-sticky-left">
+                            {% if can_mark_paid and generated_payroll %}<input type="checkbox" class="form-check-input me-2" id="checkAllPay" title="Select all generated">{% endif %}
+                            Employee
+                        </th>
+                        <th>Period</th>
+                        <th>Paid / LOP Days</th>
+                        <th class="num">Earned Basic</th>
+                        <th class="num">Extra Pay</th>
+                        <th class="num">Bonus</th>
+                        <th class="num">Deduction</th>
+                        <th class="num">Net Salary</th>
+                        <th>Status</th>
+                        <th class="col-sticky-right text-end">Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in payroll_records %}
+                        <tr id="pay-{{ item.pk }}">
+                            <td class="col-sticky-left">
+                                <div class="employee-cell">
+                                    {% if can_mark_paid and generated_payroll %}
+                                        {% if item.status == "GENERATED" %}
+                                            <input type="checkbox" class="form-check-input pay-check" name="ids" value="{{ item.pk }}" form="bulkPaidForm">
+                                        {% else %}
+                                            <input type="checkbox" class="form-check-input" disabled>
+                                        {% endif %}
+                                    {% endif %}
+                                    <div class="employee-avatar small">{{ item.employee.name|first|upper }}</div>
+                                    <div class="minw-0">
+                                        <a href="{% url 'app:employee_profile' item.employee.pk %}?year={{ item.year }}&month={{ item.month }}" class="employee-name d-block" title="{{ item.employee.name }}">{{ item.employee.name }}</a>
+                                        <div class="employee-id">{{ item.employee.emp_id }}{% if item.employee.employment_type == "OFF_ROLL" %} &middot; <span class="text-warning-emphasis">Contract staff (cash)</span>{% endif %}</div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td class="text-nowrap">{{ item.month_name|slice:":3" }} {{ item.year }}</td>
+
+                            <td class="text-nowrap">
+                                {{ item.paid_days|floatformat:"-2" }} / <span class="text-danger">{{ item.lop_days|floatformat:"-2" }}</span>
+                                {% if item.earned_offs %}<div class="small text-muted">{{ item.earned_offs|floatformat:"-2" }} paid offs earned</div>{% endif %}
+                                {% if item.late_marks or item.early_marks %}<div class="small text-muted">{{ item.late_marks }} late / {{ item.early_marks }} early marks</div>{% endif %}
+                            </td>
+
+                            <td class="num">₹{{ item.basic_salary|floatformat:2 }}</td>
+                            <td class="num">₹{{ item.other_earnings|floatformat:2 }}
+                                {% if item.overtime_hours %}<div class="small text-muted">OT {{ item.overtime_hours|floatformat:"-2" }} h</div>{% endif %}
+                            </td>
+                            <td class="num">₹{{ item.bonus_amount|floatformat:2 }}</td>
+                            <td class="num text-danger">₹{{ item.deduction_amount|floatformat:2 }}
+                                {% if item.late_fine %}<div class="small text-muted">Late fine ₹{{ item.late_fine|floatformat:0 }}</div>{% endif %}
+                                {% if item.advance_deduction %}<div class="small text-muted">Advance/loan ₹{{ item.advance_deduction|floatformat:0 }}</div>{% endif %}
+                            </td>
+                            <td class="num"><strong>₹{{ item.net_salary|floatformat:2 }}</strong></td>
+
+                            <td class="text-nowrap">
+                                {% if item.status == "PAID" %}
+                                    <span class="status-badge status-present" title="{% if item.paid_on %}Paid on {{ item.paid_on|date:'d M Y, H:i' }}{% endif %}">Paid</span>
+                                {% elif item.status == "GENERATED" %}
+                                    <span class="status-badge status-pending">Generated</span>
+                                {% else %}
+                                    <span class="status-badge status-neutral">Draft</span>
+                                {% endif %}
+                                {% if item.slip_emailed_at %}<i class="bi bi-envelope-check text-success ms-1" title="Slip emailed {{ item.slip_emailed_at|date:'d M Y, H:i' }}"></i>{% endif %}
+                            </td>
+
+                            <td class="col-sticky-right">
+                                <div class="row-actions">
+                                    <a class="btn btn-slip" title="Download payslip"
+                                       href="{% url 'app:salary_slip_download' item.employee.pk %}?year={{ item.year }}&month={{ item.month }}">
+                                        <i class="bi bi-file-earmark-pdf"></i><span class="d-none d-md-inline ms-1">Slip</span>
+                                    </a>
+                                    {% if can_mark_paid and item.status == "GENERATED" %}
+                                        <form method="post" action="{% url 'app:payroll_mark_paid' item.pk %}"
+                                              data-confirm="Mark {{ item.employee.name }} - {{ item.month_name }} {{ item.year }} as PAID? It will be locked.">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                            <button class="btn btn-success" type="submit" title="Mark paid (locks it)">
+                                                <i class="bi bi-check2"></i><span class="d-none d-md-inline"> Mark paid</span><span class="d-md-none"> Pay</span>
+                                            </button>
+                                        </form>
+                                    {% elif can_mark_paid and item.status == "PAID" %}
+                                        <form method="post" action="{% url 'app:payroll_mark_unpaid' item.pk %}"
+                                              data-confirm="Undo PAID for {{ item.employee.name }} - {{ item.month_name }} {{ item.year }}? It goes back to Generated.">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                            <button class="btn btn-outline-secondary" type="submit" title="Undo paid">
+                                                <i class="bi bi-arrow-counterclockwise"></i><span class="d-none d-md-inline ms-1">Undo</span>
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="10" class="empty-state">
+                                No payroll records found for this filter.
+                                {% if can_generate %}Use <strong>Generate Payroll</strong> above.{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted mt-2 mb-3">
+            Showing {{ shown_count }} record(s). Scroll inside the table - the employee name and the
+            action buttons stay visible while you scroll sideways.
+        </p>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/payroll.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/payroll.css' %}">
+{% endblock %}

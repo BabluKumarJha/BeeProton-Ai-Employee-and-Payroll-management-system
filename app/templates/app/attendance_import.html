@@ -1,0 +1,258 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}
+    Import Attendance
+{% endblock %}
+
+{% block page_title %}
+    Import Attendance
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="page-heading-row">
+        <div>
+            <h2 class="section-title">
+                Import Attendance
+            </h2>
+
+            <p class="section-subtitle">
+                Upload punches in an open format &mdash; a punch-log sheet or the ZKTeco / eSSL ATTLOG file.
+            </p>
+        </div>
+
+        <a
+            href="{% url 'app:attendance_list' %}"
+            class="btn btn-light"
+        >
+            <i class="bi bi-calendar-check me-2"></i>
+            Attendance Calendar
+        </a>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-12 col-xl-5">
+            <div class="content-card">
+
+                <div class="card-header-row">
+                    <div>
+                        <h3 class="card-title">
+                            Upload Attendance File
+                        </h3>
+
+                        <p class="card-subtitle">
+                            Punch log: CSV, XLSX, XLS &middot; Device log: ATTLOG .dat
+                        </p>
+                    </div>
+
+                    <div class="upload-icon">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                    </div>
+                </div>
+
+                <form
+                    method="post"
+                    enctype="multipart/form-data"
+                    id="attendanceUploadForm"
+                >
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="upload-dropzone" id="uploadDropzone">
+                        {{ form.file }}
+
+                        <div class="dropzone-icon">
+                            <i class="bi bi-fingerprint"></i>
+                        </div>
+
+                        <h4>
+                            Drop your punch file here
+                        </h4>
+
+                        <p>
+                            or click to browse from your computer
+                        </p>
+
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary"
+                            id="browseFileButton"
+                        >
+                            Choose File
+                        </button>
+
+                        <div
+                            class="selected-file mt-3"
+                            id="selectedFile"
+                        ></div>
+                    </div>
+
+                    {% if form.file.errors %}
+                        <div class="text-danger small mt-2">
+                            {{ form.file.errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="upload-notes mt-4">
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span><b>Punch log</b>: one row per punch &mdash; <code>emp_id</code>, <code>date</code>, <code>time</code>, optional <code>direction</code> (IN/OUT) and <code>device</code>.</span>
+                        </div>
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span><b>ATTLOG</b>: the <code>*_attlog.dat</code> file a ZKTeco / eSSL device saves to a USB stick.</span>
+                        </div>
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>emp_id = the user ID / PIN on the device. The policy settings decide each day; days you corrected by hand are never overwritten.</span>
+                        </div>
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <span>Uploading the same file again is safe &mdash; punches already stored are skipped.</span>
+                        </div>
+                    </div>
+
+                    {% include "app/partials/sample_files.html" with which="attendance" %}
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary w-100 mt-4"
+                        id="uploadSubmitButton"
+                        disabled
+                    >
+                        <i class="bi bi-upload me-2"></i>
+                        Upload and Process
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-7">
+            <div class="content-card">
+
+                <div class="card-header-row">
+                    <div>
+                        <h3 class="card-title">
+                            Import History
+                        </h3>
+
+                        <p class="card-subtitle">
+                            Recent attendance uploads
+                        </p>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table professional-table align-middle">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Period</th>
+                                <th>Records</th>
+                                <th>Status</th>
+                                <th>Uploaded</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for item in imports %}
+                                <tr>
+                                    <td>
+                                        <div class="file-cell">
+                                            <div class="file-icon">
+                                                <i class="bi bi-file-earmark-spreadsheet"></i>
+                                            </div>
+
+                                            <div>
+                                                <div class="file-name">
+                                                    {{ item.original_filename|default:item.file.name|default:"-" }}
+                                                </div>
+
+                                                <div class="file-size">
+                                                    {% if item.file_exists %}
+                                                        {{ item.file.size|filesizeformat }}
+                                                    {% else %}
+                                                        <span class="text-muted">
+                                                        (file missing)
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        {% if item.report_month and item.report_year %}
+                                            {{ item.report_month }}/{{ item.report_year }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {{ item.imported_rows|default:"0" }} / {{ item.total_rows|default:"0" }}
+                                    </td>
+
+                                    <td>
+                                        {% if item.status == "COMPLETED" %}
+                                            <span class="status-badge status-present">
+                                                Completed
+                                            </span>
+                                        {% elif item.status == "FAILED" %}
+                                            <span class="status-badge status-absent">
+                                                Failed
+                                            </span>
+                                        {% elif item.status == "PROCESSING" %}
+                                            <span class="status-badge status-pending">
+                                                Processing
+                                            </span>
+                                        {% else %}
+                                            <span class="status-badge status-neutral">
+                                                {{ item.status|default:"-" }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {% if item.uploaded_at %}
+                                            {{ item.uploaded_at|date:"d M Y H:i" }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5" class="empty-state">
+                                        No import history available.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/attendance_import.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/attendance_import.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "app/base.html" %}
+
+{% block title %}Correct Attendance{% endblock %}
+{% block page_title %}Correct Attendance{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Correct Attendance</h2>
+            <p class="text-muted mb-0">
+                {{ record.employee.name }} ({{ record.employee.emp_id }}) &middot;
+                {{ record.attendance_date|date:"l, d M Y" }}
+            </p>
+        </div>
+        <a href="{% if next %}{{ next }}{% else %}{% url 'app:attendance_list' %}{% endif %}" class="btn btn-outline-secondary">Back</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ next }}">
+
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                        {% endif %}
+
+                        {% for field in form %}
+                            <div class="mb-3">
+                                {% if field.field.widget.input_type == "checkbox" %}
+                                    <div class="form-check">
+                                        {{ field }}
+                                        <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    </div>
+                                {% else %}
+                                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                {% endif %}
+                                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endfor %}
+
+                        <button type="submit" class="btn btn-primary">Save Correction</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h3 class="h6 text-muted text-uppercase mb-3">Biometric device data</h3>
+                    <dl class="row mb-0 small">
+                        <dt class="col-6">Device status</dt><dd class="col-6">{{ record.raw_status|default:"-" }}</dd>
+                        <dt class="col-6">Device duration</dt><dd class="col-6">{{ record.raw_duration|default:"-" }}</dd>
+                        <dt class="col-6">Device shift</dt><dd class="col-6">{{ record.shift_code|default:"-" }}</dd>
+                        <dt class="col-6">Current status</dt><dd class="col-6">{{ record.get_status_display }}</dd>
+                        <dt class="col-6">Worked</dt><dd class="col-6">{{ record.duration_hours }} hrs</dd>
+                        <dt class="col-6">Late</dt><dd class="col-6">{{ record.late_minutes }} min{% if record.is_late_mark %} (late mark){% endif %}</dd>
+                        <dt class="col-6">Missing punch</dt><dd class="col-6">{{ record.missing_punch|yesno:"Yes,No" }}</dd>
+                        <dt class="col-6">Shift rule</dt><dd class="col-6">{{ record.employee.shift_rule|default:"Not assigned" }}</dd>
+                        {% if record.manual_override %}
+                            <dt class="col-6">Last correction</dt><dd class="col-6">{{ record.remarks }}</dd>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,390 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}My Desk{% endblock %}
+{% block page_title %}My Desk{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <div class="text-muted small mb-1">Employee Portal</div>
+            <h2 class="mb-1">Welcome, {{ employee.name }}</h2>
+            <p class="text-muted mb-0">
+                {{ employee.designation }} · {{ employee.emp_id }}
+            </p>
+        </div>
+
+        <form method="post" action="{% url 'app:employee_logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="bi bi-box-arrow-right me-2"></i>
+                Logout
+            </button>
+        </form>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h3 class="h5 mb-0">My Attendance &ndash; {{ summary.month_name }} {{ summary.year }}</h3>
+                <form method="get" class="d-flex gap-2">
+                    <select name="month" class="form-select form-select-sm">
+                        <option value="{{ month }}" selected>{{ summary.month_name }}</option>
+                        <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+                        <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+                        <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+                        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                    </select>
+                    <input type="number" name="year" value="{{ year }}" class="form-control form-control-sm w-6rem">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Show</button>
+                </form>
+            </div>
+            <div class="row g-3 text-center">
+                <div class="col-6 col-md-2"><div class="text-muted small">Present</div><div class="h4 mb-0">{{ summary.present_days }}</div></div>
+                <div class="col-6 col-md-2"><div class="text-muted small">Half Days</div><div class="h4 mb-0">{{ summary.half_day_absent_days }}</div></div>
+                <div class="col-6 col-md-2"><div class="text-muted small">Absent</div><div class="h4 mb-0">{{ summary.full_day_absent_days }}</div></div>
+                <div class="col-6 col-md-2"><div class="text-muted small">Late / Early</div><div class="h4 mb-0">{{ summary.late_marks }} / {{ summary.early_marks }}</div></div>
+                <div class="col-6 col-md-2"><div class="text-muted small">Missing Punch</div><div class="h4 mb-0">{{ summary.missing_punch_days }}</div></div>
+                <div class="col-6 col-md-2"><div class="text-muted small">Worked on Off</div><div class="h4 mb-0">{{ summary.off_worked_days }}</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4">
+            <h3 class="h5 mb-3">Apply for Leave</h3>
+            <form method="post" class="row g-3 align-items-end">
+                {% csrf_token %}
+                {% if leave_form.non_field_errors %}
+                    <div class="col-12"><div class="alert alert-danger mb-0">{{ leave_form.non_field_errors }}</div></div>
+                {% endif %}
+                {% for field in leave_form %}
+                    <div class="col-12 {% if field.name == 'reason' %}col-lg-12{% else %}col-md-4{% endif %}">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+                <div class="col-12"><button type="submit" class="btn btn-primary">Submit Leave Request</button></div>
+            </form>
+        </div>
+    </div>
+
+    {% if can_wfh %}
+    <div class="wfh wfh-portal mb-4">
+        {% if wfh_today %}
+        <section class="clock-card" id="wfh-today" aria-labelledby="wfh-today-title">
+            <div class="clock-head">
+                <div>
+                    <h3 id="wfh-today-title">Work from home today</h3>
+                    <p class="w-soft mb-0">
+                        {{ wfh_today.today|date:"l, j F" }}{% if wfh_today.wfh %}. Approved {% if wfh_today.wfh.is_full_day %}full day{% else %}half day{% endif %}{% if wfh_today.wfh.start_date != wfh_today.wfh.end_date %}, {{ wfh_today.wfh.start_date|date:"j M" }} to {{ wfh_today.wfh.end_date|date:"j M" }}{% endif %}.{% endif %}
+                    </p>
+                </div>
+            </div>
+
+            <div class="clock-row">
+                <div class="clock-face">
+                    <div class="clock-time w-num" data-wfh-clock data-tz="{{ wfh_today.tz }}" data-server-now="{{ wfh_today.server_now_ms }}" aria-live="off">{{ wfh_today.now_time|time:"H:i" }}</div>
+                    <div class="clock-state" {% if wfh_today.punched_in_ms %}data-wfh-since="{{ wfh_today.punched_in_ms }}"{% endif %}>
+                        {% if wfh_today.blocked %}
+                            {{ wfh_today.blocked }}
+                        {% elif not wfh_today.log %}
+                            You haven't punched in yet.
+                        {% elif not wfh_today.log.logout_time %}
+                            Punched in at <strong class="w-num">{{ wfh_today.log.login_time|time:"H:i" }}</strong>. <span data-wfh-elapsed></span>
+                        {% else %}
+                            Done for today: <strong class="w-num">{{ wfh_today.log.login_time|time:"H:i" }} to {{ wfh_today.log.logout_time|time:"H:i" }}</strong>, {{ wfh_today.log.worked_hours_text }}.
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if wfh_today.can_login %}
+                <form method="post" action="{% url 'app:wfh_punch_in' %}" class="punch-form">
+                    {% csrf_token %}
+                    <button type="submit" class="punch is-in" data-once>
+                        <i class="bi bi-fingerprint" aria-hidden="true"></i>
+                        <span>Punch in</span>
+                    </button>
+                </form>
+                {% elif wfh_today.can_logout %}
+                <div class="punch-form">
+                    <button type="submit" form="wfh-punch-out" class="punch is-out" data-once
+                            data-confirm="Punch out now and end your work day?">
+                        <i class="bi bi-fingerprint" aria-hidden="true"></i>
+                        <span>Punch out</span>
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if not wfh_today.blocked or wfh_today.log %}
+            <div class="clock-ribbon">
+                {% include "app/partials/wfh_ribbon.html" with r=wfh_today.ribbon big=True %}
+            </div>
+            {% endif %}
+
+            {% if wfh_today.can_logout or wfh_today.can_resume %}
+            <form method="post" id="wfh-punch-out" action="{% if wfh_today.can_logout %}{% url 'app:wfh_punch_out' %}{% else %}{% url 'app:wfh_portal_note' %}{% endif %}" class="note-form">
+                {% csrf_token %}
+                <label class="w-label" for="wfh_summary">What did you work on today? <small>Optional</small></label>
+                <textarea name="work_summary" id="wfh_summary" rows="3" class="form-control" maxlength="2000"
+                          placeholder="For example: prepared the November sales report, called three vendors, updated the stock sheet">{{ wfh_today.log.work_summary }}</textarea>
+                <div class="note-actions">
+                    <button type="submit" formaction="{% url 'app:wfh_portal_note' %}" class="w-btn w-btn-quiet w-btn-sm">Save note</button>
+                    {% if wfh_today.can_logout %}<span class="w-muted small">Your note is also saved when you punch out.</span>{% endif %}
+                    {% if wfh_today.can_resume %}
+                    <button type="submit" formaction="{% url 'app:wfh_punch_again' %}" class="w-btn w-btn-quiet w-btn-sm ms-auto"
+                            data-confirm="Punched out by mistake? This punches you in again. Your first punch-in time is kept.">
+                        Punch in again
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+            {% endif %}
+
+            <p class="clock-foot">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Signing in to this portal doesn't mark attendance. Only Punch in and Punch out do{% if wfh_today.login_required %}, and office timing and late rules apply{% endif %}.
+            </p>
+
+            {% if wfh_today.recent_logs %}
+            <details class="recent">
+                <summary>Your recent work-from-home days</summary>
+                <ul class="recent-list">
+                    {% for item in wfh_today.recent_logs %}
+                    <li>
+                        <div class="recent-day">
+                            <span class="w-num">{{ item.work_date|date:"j M" }}</span>
+                            <span class="w-sub">{{ item.work_date|date:"D" }}</span>
+                        </div>
+                        <div class="recent-times w-num">
+                            {{ item.login_time|time:"H:i" }} to {{ item.logout_time|time:"H:i"|default:"no punch out" }}
+                            <div class="w-sub">{{ item.worked_hours_text }}</div>
+                        </div>
+                        <div class="recent-ribbon">{% include "app/partials/wfh_ribbon.html" with r=item.ribbon big=False %}</div>
+                        <div class="w-note">{{ item.work_summary|default:"No note" }}</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </details>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        <section class="apply-card" aria-labelledby="wfh-apply-title">
+            <h3 id="wfh-apply-title">Ask to work from home</h3>
+            <p class="w-soft">HR approves each request. On an approved day, the Punch in button appears above.</p>
+            <form method="post" class="apply-grid" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="wfh">
+                {% if wfh_form.non_field_errors %}<div class="apply-wide alert alert-danger py-2 mb-0">{{ wfh_form.non_field_errors }}</div>{% endif %}
+                <div>
+                    <label class="w-label" for="{{ wfh_form.start_date.id_for_label }}">From</label>
+                    {{ wfh_form.start_date }}
+                    {% for e in wfh_form.start_date.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label class="w-label" for="{{ wfh_form.end_date.id_for_label }}">To</label>
+                    {{ wfh_form.end_date }}
+                    {% for e in wfh_form.end_date.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <span class="w-label">Full or half day</span>
+                    <div class="w-seg" role="radiogroup" aria-label="Full or half day">
+                        {% for value, label in wfh_form.fields.day_type.choices %}
+                        <label>
+                            <input type="radio" name="{{ wfh_form.day_type.html_name }}" value="{{ value }}"
+                                   {% if wfh_form.day_type.value == value or not wfh_form.day_type.value and forloop.first %}checked{% endif %}>
+                            <span>{% if value == "FULL" %}Full day{% else %}Half day{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    {% for e in wfh_form.day_type.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="apply-wide">
+                    <label class="w-label" for="{{ wfh_form.reason.id_for_label }}">Reason</label>
+                    {{ wfh_form.reason }}
+                    {% for e in wfh_form.reason.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="apply-wide">
+                    <button type="submit" class="w-btn w-btn-primary">Send request to HR</button>
+                </div>
+            </form>
+
+            {% if recent_wfh %}
+            <ul class="request-list">
+                {% for w in recent_wfh %}
+                <li>
+                    <span class="w-num">{% if w.start_date == w.end_date %}{{ w.start_date|date:"j M Y" }}{% else %}{{ w.start_date|date:"j M" }} to {{ w.end_date|date:"j M Y" }}{% endif %}</span>
+                    <span class="w-sub">{% if w.is_full_day %}Full day{% else %}Half day{% endif %}</span>
+                    <span class="w-status is-{{ w.status }}">{{ w.get_status_display }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h3 class="h5 mb-3">Recent Attendance</h3>
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                    <th>In / Out</th>
+                                    <th>Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for attendance in recent_attendance %}
+                                    <tr>
+                                        <td>
+                                            {{ attendance.attendance_date|date:"d M Y" }}
+                                        </td>
+                                        <td>
+                                            {{ attendance.get_status_display }}
+                                        </td>
+                                        <td>
+                                            {{ attendance.in_time|time:"H:i"|default:"-" }} / {{ attendance.out_time|time:"H:i"|default:"-" }}
+                                            {% if attendance.is_late_mark %}<span class="badge text-bg-danger ms-1">Late</span>{% endif %}
+                                            {% if attendance.is_early_mark %}<span class="badge text-bg-danger ms-1">Early</span>{% endif %}
+                                            {% if attendance.missing_punch %}<span class="badge text-bg-warning ms-1">Missing punch</span>{% endif %}
+                                        </td>
+                                        <td>
+                                            {{ attendance.duration_hours }} hrs
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="4" class="text-muted text-center">
+                                            No attendance records found.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h3 class="h5 mb-3">Recent Leave Requests</h3>
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Period</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for leave in recent_leaves %}
+                                    <tr>
+                                        <td>
+                                            {{ leave.start_date|date:"d M Y" }}
+                                            -
+                                            {{ leave.end_date|date:"d M Y" }}
+                                        </td>
+                                        <td>
+                                            {{ leave.get_leave_type_display }}
+                                        </td>
+                                        <td>
+                                            {{ leave.get_status_display }}
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="3" class="text-muted text-center">
+                                            No leave requests found.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h3 class="h5 mb-3">Payroll History</h3>
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Period</th>
+                                    <th>Gross Salary</th>
+                                    <th>Net Salary</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for payroll in recent_payrolls %}
+                                    <tr>
+                                        <td>
+                                            {{ payroll.month_name }} {{ payroll.year }}
+                                        </td>
+                                        <td>
+                                            ₹{{ payroll.gross_salary|floatformat:2 }}
+                                        </td>
+                                        <td>
+                                            ₹{{ payroll.net_salary|floatformat:2 }}
+                                        </td>
+                                        <td>
+                                            {{ payroll.get_status_display }}
+                                        </td>
+                                        <td>
+                                            {% if payroll.status != "DRAFT" %}
+                                            <a class="btn btn-sm btn-outline-primary"
+                                               href="{% url 'app:employee_salary_slip' %}?year={{ payroll.year }}&month={{ payroll.month }}">
+                                                <i class="bi bi-file-earmark-pdf me-1"></i>Payslip
+                                            </a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% empty %}
+                                    <tr>
+                                        <td colspan="5" class="text-muted text-center">
+                                            No payroll records found.
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/wfh.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/employee_self_dashboard.css' %}">
+{% if can_wfh %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/employee_self_dashboard.js' %}" defer></script>
+{% if can_wfh %}
+{% endif %}
+{% endblock %}

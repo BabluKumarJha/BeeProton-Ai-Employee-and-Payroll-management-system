@@ -1,0 +1,71 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Close {{ o.title }} | Hiring{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Close position{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page maxw-820">
+    <div class="mb-4">
+        <div class="rec-crumbs"><a href="{% url 'app:opening_list' %}">Open positions</a><i class="bi bi-chevron-right small"></i>
+            <a href="{% url 'app:opening_detail' o.pk %}">{{ o.title }}</a><i class="bi bi-chevron-right small"></i><span>Close</span></div>
+        <h2 class="rec-title">Close position</h2>
+        <p class="rec-sub">{{ o }} &middot; {{ o.filled }} of {{ o.vacancies }} filled &middot; open {{ o.days_open }} day{{ o.days_open|pluralize }}</p>
+    </div>
+
+    {% for c in form.fields.closed_by_candidate.queryset %}<span hidden data-candidate-agency data-candidate="{{ c.pk }}" data-agency="{{ c.agency_id|default:'' }}"></span>{% endfor %}
+    <form method="post" novalidate id="closeForm">
+        {% csrf_token %}
+        {% if form.errors %}<div class="alert alert-danger rounded-12"><i class="bi bi-exclamation-triangle-fill me-2"></i>Please fix the fields marked in red.</div>{% endif %}
+
+        <section class="rec-card">
+            <div class="rec-card-head"><div class="rec-step"><i class="bi bi-flag"></i></div><div><h3>Outcome</h3><p>Was the position filled, or is it no longer needed?</p></div></div>
+            <div class="rec-card-body">
+                <div class="rec-pills-block">
+                    <div class="rec-pills choice-row">
+                    {% for radio in form.outcome %}
+                        {{ radio.tag }}
+                        <label class="rec-pill {% if radio.data.value == 'CLOSED' %}rec-pill-selected{% else %}rec-pill-rejected{% endif %} flex-fill-center" for="{{ radio.id_for_label }}">
+                            <i class="bi {% if radio.data.value == 'CLOSED' %}bi-patch-check{% else %}bi-slash-circle{% endif %}"></i>{{ radio.choice_label }}
+                        </label>
+                    {% endfor %}
+                    </div>
+                </div>
+                {% for e in form.outcome.errors %}<div class="rec-error mt-2">{{ e }}</div>{% endfor %}
+
+                <div class="row g-3 mt-1">
+                    <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.closed_on %}</div>
+                    <div class="col-12 col-md-6 js-filled">{% include "app/partials/rec_field.html" with field=form.closed_by_agency %}</div>
+                    <div class="col-12 js-filled">{% include "app/partials/rec_field.html" with field=form.closed_by_candidate %}
+                        <div class="small text-muted mt-1">Picking a candidate fills in their agency automatically.</div></div>
+                    <div class="col-12">{% include "app/partials/rec_field.html" with field=form.close_remarks %}</div>
+                </div>
+            </div>
+        </section>
+
+        {% if hires %}
+        <div class="rec-banner ok"><span><i class="bi bi-people-fill me-2"></i>Joined for this position:
+            {% for c in hires %}<strong>{{ c.candidate_name }}</strong> ({{ c.source_name }}, {{ c.date_of_joining|date:"d M"|default:"-" }}){% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
+        {% endif %}
+
+        <div class="rec-actions">
+            <span class="hint">You can re-open the position later if needed.</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'app:opening_detail' o.pk %}" class="btn rec-btn-ghost">Cancel</a>
+                <button type="submit" class="btn rec-btn-primary"><i class="bi bi-check2-circle me-1"></i>Close position</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/opening_close.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/opening_close.css' %}">
+{% endblock %}

@@ -1,0 +1,15 @@
+{# One input on the candidate page. Optional: prefix="₹", suffix="/ month", icon="bi-telephone" #}
+<div class="rec-field">
+    <label class="rec-label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span class="rec-req">*</span>{% endif %}</label>
+    {% if prefix or suffix or icon %}
+        <div class="input-group rec-group{% if field.errors %} has-error{% endif %}">
+            {% if icon %}<span class="input-group-text"><i class="bi {{ icon }}"></i></span>{% endif %}
+            {% if prefix %}<span class="input-group-text">{{ prefix }}</span>{% endif %}
+            {{ field }}
+            {% if suffix %}<span class="input-group-text">{{ suffix }}</span>{% endif %}
+        </div>
+    {% else %}
+        {{ field }}
+    {% endif %}
+    {% for e in field.errors %}<div class="rec-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}
+</div>

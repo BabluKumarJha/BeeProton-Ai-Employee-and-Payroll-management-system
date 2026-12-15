@@ -1,0 +1,161 @@
+/* Page styles: templates/app/payroll.html */
+.container-fluid{background:var(--hr-bg);padding-bottom:32px;color:var(--hr-ink);}
+
+.page-heading-row{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  flex-wrap:wrap;gap:16px;padding:24px 0 20px;
+}
+.page-heading-row .section-title{font-size:24px;font-weight:600;margin:0 0 6px;}
+.page-heading-row .section-subtitle{font-size:14px;color:var(--hr-ink-soft);margin:0;}
+.page-heading-row .btn-primary{
+  font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:999px;
+}
+
+/* ---- Stat cards ---- */
+.stat-card{
+  background:var(--hr-surface);
+  border:1px solid var(--hr-border);
+  border-radius:10px;
+  padding:20px 22px;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  height:100%;
+}
+.stat-label{font-size:13px;font-weight:500;color:var(--hr-ink-soft);margin-bottom:12px;}
+.stat-value{font-size:26px;font-weight:600;line-height:1;color:var(--hr-ink);}
+.stat-value.money-value{font-size:22px;}
+.stat-icon{
+  width:40px;height:40px;border-radius:9px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;flex-shrink:0;
+}
+.stat-card-blue .stat-icon{background:var(--hr-blue-soft);color:var(--hr-blue);}
+.stat-card-green .stat-icon{background:var(--hr-green-soft);color:var(--hr-green);}
+.stat-card-purple .stat-icon{background:var(--hr-purple-soft);color:var(--hr-purple);}
+
+.content-card{
+  background:var(--hr-surface);
+  border:1px solid var(--hr-border);
+  border-radius:10px;
+  padding:22px 22px 8px;
+}
+
+/* ---- Filters ---- */
+.filter-row{
+  display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;
+  padding-bottom:20px;border-bottom:1px solid var(--hr-border);
+}
+.filter-field{display:flex;flex-direction:column;gap:6px;min-width:170px;}
+.filter-field label{font-size:12px;font-weight:600;color:var(--hr-ink-soft);letter-spacing:.02em;}
+.filter-field .form-select, .filter-field .form-control{
+  border:1px solid var(--hr-border);border-radius:7px;font-size:13.5px;
+  padding:9px 12px;background:var(--hr-bg);color:var(--hr-ink);
+}
+.filter-field .form-select:focus, .filter-field .form-control:focus{
+  border-color:var(--hr-green);box-shadow:0 0 0 3px var(--hr-green-soft);outline:none;
+}
+.filter-actions{display:flex;gap:10px;}
+.filter-actions .btn-primary{
+  font-size:13px;font-weight:500;padding:9px 16px;border-radius:999px;
+}
+.filter-actions .btn-light{
+  background:var(--hr-surface);border:1px solid var(--hr-border);
+  color:var(--hr-ink-soft);font-size:13px;font-weight:500;padding:9px 16px;border-radius:7px;
+}
+.filter-actions .btn-light:hover{background:var(--hr-bg);color:var(--hr-ink);}
+
+/* ---- Table ---- */
+.professional-table{margin-top:18px;}
+.professional-table thead th{
+  font-size:11px;font-weight:600;color:var(--hr-ink-faint);
+  letter-spacing:.03em;text-transform:uppercase;
+  border-bottom:1px solid var(--hr-border);border-top:none;
+  padding:10px 16px;background:var(--hr-bg);white-space:nowrap;
+}
+.professional-table tbody td{
+  padding:13px 16px;font-size:13.5px;color:var(--hr-ink);
+  border-bottom:1px solid var(--hr-border);vertical-align:middle;
+}
+.professional-table tbody tr:hover{background:var(--bp-surface-2);}
+.professional-table tbody tr:last-child td{border-bottom:none;}
+.professional-table .text-danger{color:var(--hr-red) !important;}
+
+.employee-cell{display:flex;align-items:center;gap:10px;}
+.employee-avatar.small{
+  width:28px;height:28px;border-radius:50%;
+  background:var(--hr-green-soft);color:var(--hr-green);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:600;font-size:12px;flex-shrink:0;
+}
+.employee-name{font-weight:500;font-size:13.5px;line-height:1.3;color:var(--hr-ink);}
+.employee-id{font-size:11.5px;color:var(--hr-ink-faint);}
+
+.status-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;font-weight:500;padding:4px 10px;border-radius:20px;
+}
+.status-badge::before{content:'';width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.status-present{background:var(--hr-green-soft);color:var(--hr-green);}
+.status-present::before{background:var(--hr-green);}
+.status-pending{background:var(--hr-orange-soft);color:var(--hr-orange);}
+.status-pending::before{background:var(--hr-orange);}
+.status-neutral{background:var(--hr-bg);color:var(--hr-ink-soft);}
+.status-neutral::before{background:var(--hr-ink-faint);}
+
+.empty-state{
+  text-align:center;padding:48px 20px !important;
+  color:var(--hr-ink-faint);font-size:13.5px;
+}
+
+/* ---- Scrollable table: header, employee column and actions stay visible ---- */
+.payroll-scroll{
+  max-height:calc(100vh - 240px);
+  min-height:260px;
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  border:1px solid var(--hr-border);
+  border-radius:8px;
+  margin-top:14px;
+}
+.payroll-scroll .professional-table{margin:0;min-width:1100px;border-collapse:separate;border-spacing:0;}
+.payroll-scroll thead th{position:sticky;top:0;z-index:3;}
+.payroll-scroll .col-sticky-left{position:sticky;left:0;z-index:2;background:var(--hr-surface);box-shadow:1px 0 0 var(--hr-border);}
+.payroll-scroll .col-sticky-right{position:sticky;right:0;z-index:2;background:var(--hr-surface);box-shadow:-1px 0 0 var(--hr-border);}
+.payroll-scroll thead th.col-sticky-left,
+.payroll-scroll thead th.col-sticky-right{z-index:4;background:var(--hr-bg);}
+.payroll-scroll tbody tr:hover td{background:var(--bp-surface-2);}
+.payroll-scroll tbody tr.row-target td{background:#FFF8E6;}
+.professional-table td.num, .professional-table th.num{text-align:right;white-space:nowrap;}
+.employee-cell{min-width:200px;max-width:260px;}
+.employee-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;}
+.row-actions .btn{font-size:12.5px;padding:4px 10px;border-radius:6px;white-space:nowrap;}
+.btn-slip{background:var(--hr-bg);border:1px solid var(--hr-border);color:var(--hr-ink-soft);}
+.btn-slip:hover{background:var(--hr-blue-soft);color:var(--hr-blue);}
+.bulk-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;
+  margin-top:16px;padding:10px 12px;border:1px solid var(--hr-border);border-radius:8px;background:var(--hr-bg);
+  font-size:13px;
+}
+.bulk-bar .btn{font-size:12.5px;padding:6px 12px;border-radius:6px;}
+.payroll-toast{position:fixed;right:16px;bottom:16px;left:auto;max-width:min(420px,calc(100vw - 32px));z-index:2000;box-shadow:0 8px 24px rgba(0,0,0,.15);margin:0;}
+.status-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;}
+.status-tabs a{font-size:12.5px;padding:5px 12px;border-radius:20px;border:1px solid var(--hr-border);color:var(--hr-ink-soft);background:var(--hr-surface);}
+.status-tabs a.active{background:var(--hr-ink);border-color:var(--hr-ink);color:#fff;}
+
+@media (max-width:640px){
+  .payroll-scroll{max-height:calc(100vh - 150px);}
+  .employee-cell{min-width:0;max-width:130px;gap:6px;}
+  .employee-name{max-width:95px;font-size:12.5px;}
+  .payroll-scroll .professional-table thead th,
+  .payroll-scroll .professional-table tbody td{padding:10px 8px;}
+  .row-actions{gap:4px;}
+  .row-actions .btn{padding:4px 7px;}
+  .employee-avatar.small{display:none;}
+  .filter-row{flex-direction:column;align-items:stretch;}
+  .filter-field{min-width:0;}
+  .stat-card{padding:16px 18px;}
+  .stat-value{font-size:22px;}
+}

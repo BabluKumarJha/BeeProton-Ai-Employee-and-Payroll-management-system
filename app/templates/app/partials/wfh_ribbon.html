@@ -1,0 +1,16 @@
+{# Day ribbon. Needs: r (from views_wfh.day_ribbon); optional: big (bool). #}
+<div class="ribbon{% if big %} ribbon-lg{% endif %}"
+     role="img"
+     aria-label="Office {{ r.start|time:'H:i' }} to {{ r.end|time:'H:i' }}{% if r.worked %}; worked from home {{ r.work_label|default:'' }}{% endif %}">
+    <div class="ribbon-track">
+        <div data-left="{{ r.office_left }}" data-width="{{ r.office_width }}" class="ribbon-office"></div>
+        {% if r.split %}<div data-left="{{ r.split_left }}" class="ribbon-split" title="Half-day split {{ r.split|time:'H:i' }}"></div>{% endif %}
+        {% if r.worked %}
+            <div data-left="{{ r.work_left }}" data-width="{{ r.work_width }}" class="ribbon-work{% if r.late %} is-late{% endif %}{% if r.open %} is-open{% endif %}"
+                ></div>
+        {% endif %}
+    </div>
+    <span data-left="{{ r.office_left }}" class="ribbon-tick">{{ r.start|time:"H:i" }}</span>
+    {% if r.split and big %}<span data-left="{{ r.split_left }}" class="ribbon-tick">{{ r.split|time:"H:i" }}</span>{% endif %}
+    <span data-left="{{ r.office_left }} {{ r.office_width }}" class="ribbon-tick">{{ r.end|time:"H:i" }}</span>
+</div>

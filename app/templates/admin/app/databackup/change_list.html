@@ -1,0 +1,29 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools %}
+<div class="bk-panel">
+    <p class="bk-intro">
+        <strong>Superuser only.</strong> HR Manager / HR Executive and other users cannot see this page.
+        Backup files are <b>encrypted</b> with the keys in the server's <code>.env</code> file and saved in the
+        <code>backups</code> folder (<code>BACKUP_DIR</code>). Keep a copy of <code>.env</code> in a safe place -
+        without it the backups cannot be opened.
+    </p>
+    <form class="bk-form" method="post" action="{% url 'admin:app_databackup_create' %}">
+        {% csrf_token %}
+        <input class="w-220" type="text" name="note" placeholder="Note (optional)" maxlength="250">
+        <input type="submit" class="default" value="Create backup now">
+    </form>
+    <a class="button me-8" href="{% url 'admin:app_databackup_excel' %}">Download all data (Excel)</a>
+    <a class="button" href="{% url 'admin:app_databackup_json' %}">Download all data (JSON)</a>
+    <p class="bk-note">
+        <b>Database backup</b> = encrypted full copy of the database. To restore: stop the server, run
+        <code>python manage.py decrypt_backup &lt;file&gt; --out restored.sqlite3</code>, replace <code>db.sqlite3</code>
+        with it, start again.
+        <b>Excel</b> = every table on its own sheet, to read or keep (no passwords).
+        <b>JSON</b> = full data dump, can be loaded back with <code>python manage.py loaddata</code> - contains password hashes, keep it safe.
+        Excel / JSON downloads contain personal data in readable form - store them encrypted and delete when done.
+        Automatic daily backup: Windows Task Scheduler / cron &rarr; <code>python manage.py backup_database --keep 30</code>.
+    </p>
+</div>
+{{ block.super }}
+{% endblock %}

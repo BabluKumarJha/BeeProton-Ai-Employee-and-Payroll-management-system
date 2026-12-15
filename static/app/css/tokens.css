@@ -1,0 +1,109 @@
+/* =====================================================================
+   BeeProton PeopleDesk - design tokens  ("Violet Hive" theme)
+   Violet as the primary colour, amber for accents and highlights,
+   plum for dark surfaces, the BP shield blue for information.
+   One place for colours, type, radius and shadow. Every other CSS file
+   uses these variables, so a new theme = edit this file only.
+   ===================================================================== */
+:root {
+    /* Brand - plum (dark surfaces: sidebar, sign-in, chips) */
+    --bp-plum-950: #110A24;
+    --bp-plum-900: #190F33;
+    --bp-plum-850: #221443;
+    --bp-plum-800: #2C1A56;
+    --bp-plum-700: #3B2675;
+    --bp-plum-600: #533A9E;
+    --bp-plum-400: #8E7DC2;
+    --bp-plum-300: #BDB0E3;
+    --bp-plum: var(--bp-plum-850);
+
+    /* Brand - violet (primary action colour) */
+    --bp-violet: #6D3FE0;
+    --bp-violet-600: #5B2DCC;
+    --bp-violet-700: #4A21AA;
+    --bp-violet-soft: #F1EBFE;
+    --bp-violet-grad: linear-gradient(135deg, #8B5CF6 0%, #6D3FE0 55%, #5521B5 100%);
+
+    /* Brand - amber (accents, highlights, active marks) */
+    --bp-honey-300: #FFCF5C;
+    --bp-honey: #F5A524;
+    --bp-honey-600: #E0950F;
+    --bp-honey-deep: #A86608;
+    --bp-honey-soft: #FFF4DA;
+    --bp-honey-grad: linear-gradient(135deg, #FFCF5C 0%, #F5A524 45%, #E07B0A 100%);
+    --bp-on-honey: #1A1203;
+
+    /* Shield blue from the BP logo (info) */
+    --bp-blue: #1B66D1;
+    --bp-blue-600: #1554AE;
+    --bp-blue-bright: #2F8CFF;
+    --bp-blue-soft: #E7F0FD;
+
+    /* Roles used across the app */
+    --bp-primary: var(--bp-violet);
+    --bp-primary-600: var(--bp-violet-600);
+    --bp-primary-700: var(--bp-violet-700);
+    --bp-primary-soft: var(--bp-violet-soft);
+    --bp-primary-ring: rgba(109, 63, 224, .24);
+    --bp-link: var(--bp-violet-600);
+    --bp-link-hover: var(--bp-violet-700);
+
+    /* Neutrals (lavender-tinted) */
+    --bp-bg: #F6F4FB;
+    --bp-surface: #FFFFFF;
+    --bp-surface-2: #F9F7FD;
+    --bp-surface-3: #EEEAF7;
+    --bp-border: #E6E1F1;
+    --bp-border-strong: #D2C9E5;
+    --bp-ink: #1E1536;
+    --bp-ink-soft: #4A4063;
+    --bp-ink-faint: #786E90;
+
+    /* Status */
+    --bp-success: #0E9F6E;
+    --bp-success-soft: #E3F8EF;
+    --bp-danger: #DC2626;
+    --bp-danger-soft: #FEE2E2;
+    --bp-warning: #B45309;
+    --bp-warning-soft: #FEF3C7;
+    --bp-info: var(--bp-blue);
+    --bp-info-soft: var(--bp-blue-soft);
+    --bp-purple: #9333EA;
+    --bp-purple-soft: #F7EDFE;
+
+    /* Type */
+    --bp-font: "Geist Variable", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    --bp-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --bp-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Shape and depth */
+    --bp-radius-sm: 10px;
+    --bp-radius: 14px;
+    --bp-radius-lg: 22px;
+    --bp-shadow-sm: 0 1px 2px rgba(30, 21, 54, .06), 0 1px 1px rgba(30, 21, 54, .04);
+    --bp-shadow: 0 10px 30px -12px rgba(30, 21, 54, .18), 0 2px 6px rgba(30, 21, 54, .05);
+    --bp-shadow-lg: 0 30px 60px -20px rgba(30, 21, 54, .28);
+    --bp-ease: cubic-bezier(.2, .7, .2, 1);
+
+    /* Shell */
+    --bp-sidebar-w: 272px;
+    --bp-topbar-h: 76px;
+
+    /* ---- Aliases used by page stylesheets (keep pages on the theme) ---- */
+    --hr-bg: var(--bp-bg);
+    --hr-surface: var(--bp-surface);
+    --hr-border: var(--bp-border);
+    --hr-ink: var(--bp-ink);
+    --hr-ink-soft: var(--bp-ink-soft);
+    --hr-ink-faint: var(--bp-ink-faint);
+    --hr-blue: var(--bp-blue);
+    --hr-blue-soft: var(--bp-blue-soft);
+    --hr-green: var(--bp-success);
+    --hr-green-soft: var(--bp-success-soft);
+    --hr-orange: var(--bp-honey-deep);
+    --hr-orange-soft: var(--bp-honey-soft);
+    --hr-purple: var(--bp-purple);
+    --hr-purple-soft: var(--bp-purple-soft);
+    --hr-red: var(--bp-danger);
+    --hr-red-soft: var(--bp-danger-soft);
+}

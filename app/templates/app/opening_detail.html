@@ -1,0 +1,206 @@
+{% extends "app/base.html" %}
+{% load static %}
+{% load hrm_format %}
+
+{% block title %}{{ o.title }} | Open Positions{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Opening{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="rec-crumbs mb-0">
+            <a href="{{ back }}">Open positions</a><i class="bi bi-chevron-right small"></i><span>{{ o.title }}</span>
+        </div>
+        <a href="{{ back }}" class="btn rec-btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to positions</a>
+    </div>
+
+    <!-- Hero -->
+    <div class="rec-hero">
+        <div class="op-icon"><i class="bi bi-briefcase"></i></div>
+        <div class="rec-hero-main">
+            <h2>{{ o.title }} <span class="rec-st {{ o.status }} ms-2">{% if o.status == "CLOSED" %}Closed{% else %}{{ o.get_status_display }}{% endif %}</span></h2>
+            <div class="rec-hero-meta">
+                <span><i class="bi bi-geo-alt"></i>{{ o.location.name|default:"Any location" }}</span>
+                <span class="rec-pri {{ o.priority }}">{{ o.get_priority_display }} priority</span>
+                <span><i class="bi bi-calendar3"></i>Opened {{ o.opened_on|date:"d M Y" }}</span>
+                {% if o.is_active %}<span class="{% if o.is_overdue %}text-danger fw-semibold{% endif %}"><i class="bi bi-hourglass-split"></i>{{ o.days_open }} day{{ o.days_open|pluralize }} open{% if o.target_date %} &middot; target {{ o.target_date|date:"d M" }}{% endif %}{% if o.is_overdue %} (overdue){% endif %}</span>{% endif %}
+            </div>
+        </div>
+        <div class="rec-hero-actions">
+            {% if can_add_candidate and o.is_active %}
+                <a href="{% url 'app:candidate_add' %}?opening={{ o.pk }}&back={{ request.get_full_path|urlencode }}" class="rec-contact"><i class="bi bi-person-plus"></i>Add candidate</a>
+            {% endif %}
+            {% if can_change %}
+                <a href="{% url 'app:opening_edit' o.pk %}" class="rec-contact"><i class="bi bi-pencil"></i>Edit</a>
+                {% if o.is_active %}
+                    <a href="{% url 'app:opening_close' o.pk %}" class="btn rec-btn-primary"><i class="bi bi-check2-circle me-1"></i>Close position</a>
+                {% else %}
+                    <form method="post" action="{% url 'app:opening_reopen' o.pk %}" class="d-inline" data-confirm="Re-open this position? The closing details will be cleared.">
+                        {% csrf_token %}
+                        <button type="submit" class="btn rec-btn-outline"><i class="bi bi-arrow-counterclockwise me-1"></i>Re-open</button>
+                    </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    {% if o.status == "CLOSED" or o.status == "CANCELLED" %}
+    <div class="op-closebox {{ o.status|lower }}">
+        <div class="ic"><i class="bi {% if o.status == 'CLOSED' %}bi-patch-check-fill{% else %}bi-slash-circle{% endif %}"></i></div>
+        <div class="grid">
+            <div><span>{% if o.status == "CLOSED" %}Closed on{% else %}Cancelled on{% endif %}</span><b>{{ o.closed_on|date:"d M Y" }}</b></div>
+            {% if o.status == "CLOSED" %}
+                <div><span>Closed by</span><b>{{ o.closed_by_name }}</b></div>
+                {% if o.closed_by_candidate %}<div><span>Hired candidate</span><b><a href="{% url 'app:candidate_detail' o.closed_by_candidate.pk %}" class="text-reset">{{ o.closed_by_candidate.candidate_name }}</a></b></div>{% endif %}
+            {% endif %}
+            <div><span>Time taken</span><b>{{ o.days_open }} day{{ o.days_open|pluralize }}</b></div>
+            {% if o.close_remarks %}<div><span>Remarks</span><b class="fw-normal">{{ o.close_remarks }}</b></div>{% endif %}
+        </div>
+        {% if o.auto_closed %}<span class="small text-muted"><i class="bi bi-magic me-1"></i>Closed automatically when the last vacancy was filled</span>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-8">
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-people"></i></div>
+                    <div><h3>Vacancies</h3><p>{% if o.remaining %}{{ o.remaining }} still to fill{% else %}All vacancies filled{% endif %}</p></div>
+                </div>
+                <div class="rec-card-body">
+                    <div class="op-progress">
+                        <div class="rec-bar"><span data-width="{{ fill_pct }}"></span></div>
+                        <b>{{ o.filled }} <small>of {{ o.vacancies }} filled</small></b>
+                    </div>
+                    {% if hires %}
+                    <div class="mt-3">
+                        {% for c in hires %}
+                        <div class="op-hire">
+                            <div class="av">{{ forloop.counter }}</div>
+                            <div class="t">
+                                <b><a href="{% url 'app:candidate_detail' c.pk %}" class="text-reset">{{ c.candidate_name }}</a></b>
+                                <small>Joined {{ c.date_of_joining|date:"d M Y"|default:"-" }} &middot; via {{ c.source_name }}{% if c.offered_salary %} &middot; &#8377;{{ c.offered_salary|inr }}/month{% endif %}</small>
+                            </div>
+                            {% if c.employee %}<a href="{% url 'app:employee_profile' c.employee.pk %}" class="rec-link small">{{ c.employee.emp_id }}</a>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-person-lines-fill"></i></div>
+                    <div class="flex-fill"><h3>Candidates for this position</h3><p>{{ candidates|length }} profile{{ candidates|length|pluralize }}{% if o.in_pipeline %} &middot; {{ o.in_pipeline }} in process{% endif %}</p></div>
+                    {% if candidates %}<a href="{% url 'app:recruitment_list' %}?opening={{ o.pk }}" class="rec-link small text-nowrap">Open in tracker <i class="bi bi-arrow-right"></i></a>{% endif %}
+                </div>
+                <div class="rec-card-body {% if candidates %}p-0{% endif %}">
+                    {% if candidates %}
+                    <div class="table-responsive">
+                        <table class="table op-ctable mb-0">
+                            <thead><tr><th class="ps-4">Candidate</th><th class="d-none d-md-table-cell">Agency</th><th>Stage</th><th class="d-none d-sm-table-cell text-end pe-4">Expected</th></tr></thead>
+                            <tbody>
+                            {% for c in candidates %}
+                                <tr class="op-crow" data-href="{% url 'app:candidate_detail' c.pk %}">
+                                    <td class="ps-4"><a href="{% url 'app:candidate_detail' c.pk %}" class="fw-semibold text-reset">{{ c.candidate_name }}</a>
+                                        <div class="small text-muted d-md-none">{{ c.source_name }}</div></td>
+                                    <td class="d-none d-md-table-cell">{{ c.source_name }}</td>
+                                    <td>
+                                        {% if c.final_status == "JOINED" %}<span class="badge text-bg-success">Joined</span>
+                                        {% elif c.final_status == "REJECTED" %}<span class="badge text-bg-danger">Rejected</span>
+                                        {% elif c.final_status == "NOT_JOINED" %}<span class="badge text-bg-dark">Did not join</span>
+                                        {% elif c.final_status == "ON_HOLD" %}<span class="badge text-bg-secondary">On hold</span>
+                                        {% else %}<span class="small">{{ c.current_stage }}</span>{% endif %}
+                                    </td>
+                                    <td class="d-none d-sm-table-cell text-end pe-4 text-nowrap">{% if c.expected_salary is not None %}&#8377;{{ c.expected_salary|inr }}{% else %}-{% endif %}</td>
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                        <p class="text-muted small mb-0">No candidates linked yet.{% if can_add_candidate and o.is_active %} <a href="{% url 'app:candidate_add' %}?opening={{ o.pk }}&back={{ request.get_full_path|urlencode }}" class="rec-link">Add the first one</a>{% endif %}</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% if o.description %}
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-file-text"></i></div>
+                    <div><h3>Job description</h3><p>Share this with agencies.</p></div>
+                </div>
+                <div class="rec-card-body"><p class="op-desc">{{ o.description }}</p></div>
+            </section>
+            {% endif %}
+        </div>
+
+        <div class="col-12 col-lg-4">
+            <div class="rec-aside">
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step"><i class="bi bi-info-circle"></i></div>
+                        <div><h3>Details</h3><p>Budget and requirements.</p></div>
+                    </div>
+                    <div class="rec-card-body pt-2">
+                        <div class="rec-kv two">
+                            <div><span>Vacancies</span><b>{{ o.vacancies }}</b></div>
+                            <div><span>Employment</span><b>{{ o.get_employment_type_display|default:"Not decided" }}</b></div>
+                            <div><span>Budget</span><b>{% if o.salary_min or o.salary_max %}{% if o.salary_min %}&#8377;{{ o.salary_min|inr }}{% endif %}{% if o.salary_min and o.salary_max %} - {% endif %}{% if o.salary_max %}&#8377;{{ o.salary_max|inr }}{% endif %}{% else %}<span class="text-muted fw-normal">Not set</span>{% endif %}</b></div>
+                            <div><span>Experience</span><b>{{ o.experience|default:"-" }}</b></div>
+                            <div><span>Opened on</span><b>{{ o.opened_on|date:"d M Y" }}</b></div>
+                            <div><span>Target</span><b class="{% if o.is_overdue %}text-danger{% endif %}">{{ o.target_date|date:"d M Y"|default:"-" }}</b></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step"><i class="bi bi-building"></i></div>
+                        <div><h3>Agencies</h3><p>Who is working on it and who sent profiles.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        {% if agencies %}
+                            <div class="mb-2">{% for a in agencies %}<span class="op-chip"><i class="bi bi-building"></i>{{ a.name }}</span>{% endfor %}</div>
+                        {% else %}
+                            <p class="small text-muted">Not shared with any agency yet.</p>
+                        {% endif %}
+                        {% if by_agency %}
+                        <table class="table table-sm mb-0 mt-2 fs-13">
+                            <thead><tr><th class="fw-semibold text-muted">Source</th><th class="text-end fw-semibold text-muted">Profiles</th><th class="text-end fw-semibold text-muted">Joined</th></tr></thead>
+                            <tbody>
+                            {% for r in by_agency %}<tr><td>{{ r.name }}</td><td class="text-end">{{ r.profiles }}</td><td class="text-end fw-semibold text-rec-green">{{ r.joined }}</td></tr>{% endfor %}
+                            </tbody>
+                        </table>
+                        {% endif %}
+                        <hr class="my-3 divider-rec">
+                        <div class="rec-meta">
+                            <div><i class="bi bi-plus-circle me-1"></i>Added {{ o.created_at|date:"d M Y" }}{% if o.created_by %} by {{ o.created_by.get_full_name|default:o.created_by.username }}{% endif %}</div>
+                            <div><i class="bi bi-pencil me-1"></i>Updated {{ o.updated_at|date:"d M Y, h:i A" }}</div>
+                        </div>
+                        {% if can_delete %}
+                        <form method="post" action="{% url 'app:opening_delete' o.pk %}" class="mt-3"
+                              data-confirm="Delete this opening? Linked candidates stay in the tracker.">
+                            {% csrf_token %}
+                            <button type="submit" class="rec-danger"><i class="bi bi-trash me-1"></i>Delete opening</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/opening_detail.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/opening_detail.css' %}">
+{% endblock %}

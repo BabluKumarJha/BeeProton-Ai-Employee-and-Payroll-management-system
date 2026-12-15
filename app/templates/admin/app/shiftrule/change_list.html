@@ -1,0 +1,23 @@
+{% extends "admin/change_list.html" %}
+
+
+{% block result_list %}
+  <div class="sr-summary">
+    <div class="sr-card"><b>{{ summary.total }}</b><span>shift rules ({{ summary.active }} active)</span></div>
+    <div class="sr-card"><b>{{ summary.outlet_rules }}</b><span>used at outlets</span></div>
+    <div class="sr-card"><b>{{ summary.outlets }}</b><span>outlets</span></div>
+  </div>
+  {% if summary.uncovered %}
+    <div class="sr-warn">
+      No active shift rule for: {{ summary.uncovered|join:", " }} - their staff use the automatic times from opening / closing time.
+    </div>
+  {% endif %}
+  <div class="sr-legend">
+    <span><i class="legend-opening"></i>Opening</span>
+    <span><i class="legend-middle"></i>Middle</span>
+    <span><i class="legend-closing"></i>Closing</span>
+    <span><i class="legend-other"></i>Main office / other</span>
+    <span>Bar = 24 hours (marks at 06:00, 12:00, 18:00)</span>
+  </div>
+  {{ block.super }}
+{% endblock %}

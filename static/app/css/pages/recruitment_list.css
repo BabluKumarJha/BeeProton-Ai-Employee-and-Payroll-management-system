@@ -1,0 +1,13 @@
+/* Page styles: templates/app/recruitment_list.html */
+.rec-page.rec-wide{max-width:none;}
+.rec-cand{min-width:180px;max-width:230px;}
+.rec-name-link{white-space:nowrap;}
+.rec-note{font-size:12px;color:var(--rec-faint);margin-left:6px;}
+.rec-cand-sub{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--rec-soft);margin-top:2px;}
+.rec-cand-sub i{margin-right:4px;color:var(--rec-faint);}
+.rec-si{display:inline-flex;width:26px;height:26px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;}
+.rec-si.s{background:var(--rec-green-soft);color:var(--rec-green);}
+.rec-si.r{background:var(--rec-red-soft);color:var(--rec-red);}
+.rec-si.p{background:#f1f3f5;color:var(--rec-faint);}
+.rec-summary{white-space:nowrap;}
+.rec-summary td,.rec-summary th{font-size:13px;padding:8px 10px;}

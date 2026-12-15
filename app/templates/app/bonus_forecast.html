@@ -1,0 +1,173 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Bonus Planner{% endblock %}
+{% block page_title %}Bonus Planner{% endblock %}
+{% block mobile_page_title %}Bonus{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+        <div>
+            <h2 class="mb-1">Bonus Planner</h2>
+            <p class="text-muted mb-0 small">
+                Rule (Policy Settings): bonus after <strong>{{ policy.bonus_eligibility_months }} months</strong> of service,
+                {% if is_fixed_month %}paid once a year in <strong>{{ payout_month_name }}</strong>{% elif policy.bonus_payout == "ANNIVERSARY" %}paid in the month each employee <strong>completes a year of service</strong> (no fixed month){% else %}{{ policy.get_bonus_payout_display|lower }}{% endif %};
+                amount = employee's yearly bonus, or <strong>{{ policy.bonus_months_of_ctc|floatformat:"-2" }} &times; monthly CTC</strong> if that is 0.
+                {% if can_edit_rules %}<a href="{% url 'app:hr_rules' %}?tab=bonus-leave">Change rule</a>{% endif %}
+            </p>
+        </div>
+        <a href="{% url 'app:bonus_forecast_export' %}?{{ query_string }}" class="btn btn-outline-secondary">
+            <i class="bi bi-download me-1"></i>Export Excel
+        </a>
+    </div>
+
+    <form method="get" class="card border-0 shadow-sm mb-3">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Bonus month</label>
+                <select name="month" class="form-select">
+                    {% for n, name in months %}<option value="{{ n }}" {% if n == month %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Year</label>
+                <select name="year" class="form-select">
+                    {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1">Location</label>
+                <select name="location" class="form-select">
+                    <option value="">All locations</option>
+                    {% for loc in locations %}<option value="{{ loc.pk }}" {% if location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1">Employee</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Name or ID">
+            </div>
+            <input type="hidden" name="status" value="{{ status }}">
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button class="btn btn-primary flex-fill" type="submit">Forecast</button>
+                <a href="{% url 'app:bonus_forecast' %}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="bf-stat">
+            <div class="label">Get bonus in {{ month_name }} {{ year }}</div>
+            <div class="value text-success">{{ counts.eligible }}</div>
+            <div class="hint">employees</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="bf-stat">
+            <div class="label">Bonus amount {{ month_name|slice:":3" }} {{ year }}</div>
+            <div class="value">&#8377;{{ eligible_total_inr }}</div>
+            <div class="hint">total to budget</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="bf-stat">
+            <div class="label">Just miss it</div>
+            <div class="value text-warning">{{ counts.soon }}</div>
+            <div class="hint">eligible within 3 months after &middot; &#8377;{{ soon_total_inr }}/yr</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="bf-stat">
+            <div class="label">Not yet eligible</div>
+            <div class="value text-secondary">{{ counts.later }}</div>
+            <div class="hint">{% if counts.leaving %}{{ counts.leaving }} leaving / left{% else %}less than {{ policy.bonus_eligibility_months }} months service{% endif %}</div>
+        </div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-8">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body p-3 p-md-4">
+                <div class="bf-tabs mb-3">
+                    <a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}" class="{% if not status %}active{% endif %}">All ({{ all_count }})</a>
+                    <a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}&status=eligible" class="{% if status == 'eligible' %}active{% endif %}">Gets bonus ({{ counts.eligible }})</a>
+                    <a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}&status=soon" class="{% if status == 'soon' %}active{% endif %}">Eligible soon ({{ counts.soon }})</a>
+                    <a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}&status=later" class="{% if status == 'later' %}active{% endif %}">Not yet ({{ counts.later }})</a>
+                    {% if counts.no_payout %}<a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}&status=no_payout" class="{% if status == 'no_payout' %}active{% endif %}">Paid other month ({{ counts.no_payout }})</a>{% endif %}
+                    {% if counts.leaving %}<a href="?month={{ month }}&year={{ year }}&location={{ location }}&q={{ q|urlencode }}&status=leaving" class="{% if status == 'leaving' %}active{% endif %}">Leaving ({{ counts.leaving }})</a>{% endif %}
+                </div>
+
+                <div class="bf-scroll">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th class="col-emp">Employee</th>
+                                <th>Location</th>
+                                <th>Joined</th>
+                                <th>Service on {{ month_name|slice:":3" }} {{ year }}</th>
+                                <th>Eligible from</th>
+                                <th>Status</th>
+                                <th class="num">Bonus {{ month_name|slice:":3" }} {{ year }}</th>
+                                <th>Next bonus</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for r in rows %}
+                            <tr>
+                                <td class="col-emp">
+                                    <a href="{% url 'app:employee_profile' r.employee.pk %}" class="fw-semibold">{{ r.employee.name }}</a>
+                                    <div class="small text-muted">{{ r.employee.emp_id }} &middot; {{ r.employee.designation }}</div>
+                                </td>
+                                <td>{{ r.employee.location|default:"-" }}</td>
+                                <td class="text-nowrap">{{ r.employee.joining_date|date:"d M Y" }}</td>
+                                <td class="text-nowrap">{{ r.service }}</td>
+                                <td class="text-nowrap">
+                                    {{ r.eligible_from|date:"d M Y" }}
+                                    {% if not r.eligible_today and r.days_from_today > 0 %}<div class="small text-muted">in {{ r.days_from_today }} day{{ r.days_from_today|pluralize }}</div>{% endif %}
+                                </td>
+                                <td>
+                                    {% if r.status == "eligible" %}<span class="badge text-bg-success">Gets bonus</span>
+                                    {% elif r.status == "soon" %}<span class="badge text-bg-warning">Misses by {{ r.days_short }} day{{ r.days_short|pluralize }}</span>
+                                    {% elif r.status == "later" %}<span class="badge text-bg-secondary">Not yet eligible</span>
+                                    {% elif r.status == "no_payout" %}<span class="badge text-bg-info">Paid in another month</span>
+                                    {% else %}<span class="badge text-bg-dark">Leaving / left</span>{% endif %}
+                                </td>
+                                <td class="num">
+                                    {% if r.amount %}<strong>&#8377;{{ r.amount_inr }}</strong>
+                                        <div class="small text-muted">{% if r.manual_amount %}manual{% else %}auto{% endif %}</div>
+                                    {% else %}<span class="text-muted">-</span>{% endif %}
+                                </td>
+                                <td class="text-nowrap small">
+                                    {% if r.next_payout %}{{ r.next_payout.label }} &middot; &#8377;{{ r.next_payout.amount_inr }}
+                                    {% elif r.status == "eligible" %}<span class="text-muted">this month</span>
+                                    {% else %}<span class="text-muted">-</span>{% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="8" class="text-center text-muted py-5">No employees for this filter.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small text-muted mt-2 mb-0">
+                    "Gets bonus" = will be paid by <em>Generate Payroll</em> for {{ month_name }} {{ year }} (same rule as payroll).
+                    "Misses by" = becomes eligible after the end of {{ month_name }}, so the bonus comes at the next payout.
+                </p>
+            </div></div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body p-3 p-md-4">
+                <h3 class="h6 mb-1">Next 12 months &ndash; bonus outlay</h3>
+                <p class="small text-muted">Current staff{% if location or q %} (filtered){% endif %}. Click a month to see who.</p>
+                {% for o in outlook %}
+                    <a class="outlook-row text-reset text-decoration-none {% if o.year == year and o.month == month %}is-selected{% endif %}"
+                       href="?month={{ o.month }}&year={{ o.year }}&location={{ location }}&q={{ q|urlencode }}">
+                        <span>{{ o.label }}</span>
+                        <span class="outlook-bar"><span data-width="{{ o.pct }}"></span></span>
+                        <span class="text-end">{% if o.total %}&#8377;{{ o.total_inr }} <span class="text-muted">({{ o.count }})</span>{% else %}<span class="text-muted">-</span>{% endif %}</span>
+                    </a>
+                {% endfor %}
+            </div></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/bonus_forecast.css' %}">
+{% endblock %}

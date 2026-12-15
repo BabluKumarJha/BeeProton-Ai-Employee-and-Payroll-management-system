@@ -1,0 +1,168 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Time Off Requests{% endblock %}
+{% block page_title %}Time Off Requests{% endblock %}
+
+{% block content %}
+
+<div class="leave-page">
+    <div class="page-head">
+        <div>
+            <h2 class="page-title">Time Off Requests</h2>
+            <p class="page-subtitle">Review and manage employee leave applications.</p>
+        </div>
+
+        <a href="/admin/app/leaverequest/add/" class="btn btn-primary btn-professional">
+            <i class="bi bi-plus-lg"></i>Add Leave Request
+        </a>
+    </div>
+
+    <div class="page-body">
+
+        <div class="status-strip" id="statusStrip">
+            <div class="status-tile tile-all is-active" data-status="">
+                <div class="tile-label"><i class="bi bi-grid"></i>All Requests</div>
+                <div class="tile-value">{{ leave_requests|length }}</div>
+            </div>
+            <div class="status-tile tile-pending" data-status="PENDING">
+                <div class="tile-label"><i class="bi bi-hourglass-split"></i>Pending</div>
+                <div class="tile-value" id="countPending">0</div>
+            </div>
+            <div class="status-tile tile-approved" data-status="APPROVED">
+                <div class="tile-label"><i class="bi bi-check-circle"></i>Approved</div>
+                <div class="tile-value" id="countApproved">0</div>
+            </div>
+            <div class="status-tile tile-rejected" data-status="REJECTED">
+                <div class="tile-label"><i class="bi bi-x-circle"></i>Rejected</div>
+                <div class="tile-value" id="countRejected">0</div>
+            </div>
+        </div>
+
+        <div class="content-card">
+            <div class="card-body-custom">
+                <div class="toolbar-row">
+                    <div class="search-box">
+                        <i class="bi bi-search"></i>
+                        <input
+                            type="search"
+                            class="form-control"
+                            id="leaveSearch"
+                            placeholder="Search by employee, ID, leave type, reason..."
+                        >
+                    </div>
+
+                    <select class="form-select filter-select" id="leaveStatusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="PENDING">Pending</option>
+                        <option value="APPROVED">Approved</option>
+                        <option value="REJECTED">Rejected</option>
+                    </select>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table professional-table align-middle" id="leaveTable">
+                        <thead>
+                            <tr>
+                                <th>Employee</th>
+                                <th>Leave Type</th>
+                                <th>Period</th>
+                                <th>Days</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for leave in leave_requests %}
+                                <tr data-status="{{ leave.status }}">
+                                    <td data-label="Employee">
+                                        <div class="employee-cell">
+                                            <div class="employee-avatar" data-avatar-seed="{{ leave.employee.emp_id }}">
+                                                {{ leave.employee.name|first|upper }}
+                                            </div>
+                                            <div>
+                                                <div class="employee-name">{{ leave.employee.name }}</div>
+                                                <div class="employee-id">{{ leave.employee.emp_id }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td data-label="Leave Type">{{ leave.get_leave_type_display }}</td>
+
+                                    <td data-label="Period">
+                                        <div class="period-primary">{{ leave.start_date|date:"d M Y" }}</div>
+                                        <div class="period-secondary">to {{ leave.end_date|date:"d M Y" }}</div>
+                                    </td>
+
+                                    <td data-label="Days">
+                                        <span class="days-pill">{{ leave.days }}</span>
+                                    </td>
+
+                                    <td data-label="Reason">
+                                        <span class="text-truncate-custom" title="{{ leave.reason }}">
+                                            {{ leave.reason|default:"-" }}
+                                        </span>
+                                    </td>
+
+                                    <td data-label="Status">
+                                        {% if leave.status == "APPROVED" %}
+                                            <span class="status-badge status-present"><span class="dot"></span>Approved</span>
+                                        {% elif leave.status == "PENDING" %}
+                                            <span class="status-badge status-pending"><span class="dot"></span>Pending</span>
+                                        {% else %}
+                                            <span class="status-badge status-absent"><span class="dot"></span>Rejected</span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td data-label="Action" class="text-end">
+                                        <div class="action-group">
+                                            <a href="/admin/app/leaverequest/{{ leave.pk }}/change/" class="icon-btn" title="Review">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+
+                                            {% if leave.status == "PENDING" and can_approve %}
+                                                <form method="post" action="{% url 'app:leave_approve' leave.pk %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="icon-btn btn-approve" title="Approve">
+                                                        <i class="bi bi-check-lg"></i>
+                                                    </button>
+                                                </form>
+
+                                                <form method="post" action="{% url 'app:leave_reject' leave.pk %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="icon-btn btn-reject" title="Reject">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="7" class="empty-state">
+                                        <i class="bi bi-calendar-x"></i>
+                                        No leave requests found.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/leave_list.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/leave_list.js' %}" defer></script>
+{% endblock %}

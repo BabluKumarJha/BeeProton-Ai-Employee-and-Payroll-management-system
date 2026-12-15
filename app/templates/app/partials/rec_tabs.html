@@ -1,0 +1,21 @@
+{% load recruitment_tags %}
+{% with url_name=request.resolver_match.url_name %}
+<nav class="rec-tabs" aria-label="Recruitment sections">
+    {% if perms.app.view_candidate %}
+    <a href="{% url 'app:recruitment_list' %}" class="{% if url_name == 'recruitment_list' %}active{% endif %}">
+        <i class="bi bi-people"></i><span>Candidates</span>
+    </a>
+    {% endif %}
+    {% if perms.app.view_jobopening %}
+    <a href="{% url 'app:opening_list' %}" class="{% if url_name == 'opening_list' %}active{% endif %}">
+        <i class="bi bi-briefcase"></i><span>Open positions</span>
+        {% open_positions_count as n %}{% if n %}<b class="cnt">{{ n }}</b>{% endif %}
+    </a>
+    {% endif %}
+    {% if perms.app.view_recruitmentagency %}
+    <a href="{% url 'app:agency_list' %}" class="{% if url_name == 'agency_list' %}active{% endif %}">
+        <i class="bi bi-building"></i><span>Agencies</span>
+    </a>
+    {% endif %}
+</nav>
+{% endwith %}

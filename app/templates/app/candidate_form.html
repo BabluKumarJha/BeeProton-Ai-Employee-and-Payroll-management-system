@@ -1,0 +1,222 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}{% if candidate %}Edit{% else %}Add{% endif %} Candidate{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Recruitment{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+        <div>
+            <div class="rec-crumbs">
+                <a href="{{ back }}">Recruitment</a><i class="bi bi-chevron-right small"></i>
+                <span>{% if candidate %}Edit candidate{% else %}Add candidate{% endif %}</span>
+            </div>
+            <h2 class="rec-title">
+                {% if candidate %}{{ candidate.candidate_name }}{% else %}Add candidate{% endif %}
+                {% if candidate %}<span class="rec-chip"><i class="bi bi-circle-fill fs-dot-sm"></i>{{ candidate.current_stage }}</span>{% endif %}
+            </h2>
+            <p class="rec-sub">
+                {% if candidate %}{{ candidate.position }} &middot; via {{ candidate.source_name }}
+                {% else %}Enter the profile shared by the agency, then update the stages as interviews happen.{% endif %}
+            </p>
+        </div>
+        <a href="{{ back }}" class="btn rec-btn-light"><i class="bi bi-arrow-left me-1"></i>Back to tracker</a>
+    </div>
+
+    {% if candidate and candidate.final_status == "JOINED" %}
+        {% if candidate.employee %}
+            <div class="rec-banner ok">
+                <span><i class="bi bi-person-check-fill me-2"></i>Employee record created:
+                    <a href="{% url 'app:employee_profile' candidate.employee.pk %}" class="fw-semibold">{{ candidate.employee.name }} ({{ candidate.employee.emp_id }})</a></span>
+            </div>
+        {% elif can_add_employee and candidate.date_of_joining > today %}
+            <div class="rec-banner info">
+                <span><i class="bi bi-calendar-event me-2"></i>Joining on <strong>{{ candidate.date_of_joining|date:"d M Y" }}</strong>.
+                    The <strong>Create employee</strong> button appears here from that day.</span>
+            </div>
+        {% elif can_add_employee %}
+            <div class="rec-banner ok">
+                <span><i class="bi bi-stars me-2"></i>This candidate has joined. Create the employee record with these details pre-filled.</span>
+                <a href="{% url 'app:employee_create' %}?candidate={{ candidate.pk }}" class="btn rec-btn-primary btn-sm">
+                    <i class="bi bi-person-plus me-1"></i>Create employee
+                </a>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <form method="post" novalidate id="candidateForm">
+        {% csrf_token %}
+        <input type="hidden" name="back" value="{{ back }}">
+        {% if form.errors %}
+            <div class="alert alert-danger d-flex gap-2 align-items-start rounded-12">
+                <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                <div>Please fix the fields marked in red.{% if form.non_field_errors %}<div class="small mt-1">{{ form.non_field_errors|join:" " }}</div>{% endif %}</div>
+            </div>
+        {% endif %}
+
+        <div class="row g-4">
+            <!-- ================= Main column ================= -->
+            <div class="col-12 col-lg-8">
+
+                <!-- 1. Candidate -->
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step">1</div>
+                        <div><h3>Candidate details</h3><p>Who the candidate is and which opening they are applying for.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.candidate_name icon="bi-person" %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.mobile_number icon="bi-telephone" %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.email icon="bi-envelope" %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.opening %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.position icon="bi-briefcase" %}
+                                <datalist id="position-options">{% for p in positions %}<option value="{{ p }}">{% endfor %}</datalist>
+                            </div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.location %}</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Source & availability -->
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step">2</div>
+                        <div><h3>Source &amp; availability</h3><p>Leave agency empty for direct, walk-in or referral candidates.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.agency %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.received_on %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.expected_salary prefix="₹" suffix="/ month" %}</div>
+                            <div class="col-12 col-md-6">
+                                <div class="rec-field">
+                                    <span class="rec-label">Availability<span class="rec-req">*</span></span>
+                                    <div class="rec-pills-block">{% include "app/partials/rec_pills.html" with field=form.availability %}</div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6" id="notice-box">{% include "app/partials/rec_field.html" with field=form.notice_period_days suffix="days" %}</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Stages -->
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step">3</div>
+                        <div><h3>Selection stages</h3><p>Each stage opens after the previous one is Selected. Rejected at any stage marks the candidate Rejected.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        {% for field, hint in stage_rows %}
+                        <div class="rec-stage" data-stage="{{ field.html_name }}">
+                            <div class="rec-stage-name">
+                                <div class="rec-stage-dot">{{ forloop.counter }}</div>
+                                <div>
+                                    <strong>{{ field.label }} <span class="rec-lock"><i class="bi bi-lock-fill ms-1"></i> locked</span></strong>
+                                    <small>{{ hint }}</small>
+                                </div>
+                            </div>
+                            <div>{% include "app/partials/rec_pills.html" with field=field %}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <!-- 4. Offer -->
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step">4</div>
+                        <div><h3>Offer &amp; joining</h3><p>Fill these once the candidate clears the final round.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.status %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.offered_salary prefix="₹" suffix="/ month" %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.date_of_joining %}</div>
+                            <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.final_status %}</div>
+                            <div class="col-12">{% include "app/partials/rec_field.html" with field=form.remarks %}</div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ================= Side panel ================= -->
+            <div class="col-12 col-lg-4">
+                <div class="rec-aside">
+                    <section class="rec-card">
+                        <div class="rec-card-head">
+                            <div class="rec-step"><i class="bi bi-diagram-3"></i></div>
+                            <div><h3>Pipeline</h3><p>Updates as you change the stages.</p></div>
+                        </div>
+                        <div class="rec-card-body">
+                            <ol class="rec-flow" id="recFlow">
+                                <li data-step="resume_status"><div class="dot"></div><div class="txt"><strong>Resume</strong><small></small></div></li>
+                                <li data-step="screening"><div class="dot"></div><div class="txt"><strong>Screening</strong><small></small></div></li>
+                                <li data-step="round1"><div class="dot"></div><div class="txt"><strong>Round 1</strong><small></small></div></li>
+                                <li data-step="round2"><div class="dot"></div><div class="txt"><strong>Round 2</strong><small></small></div></li>
+                                <li data-step="offer"><div class="dot"></div><div class="txt"><strong>Offer</strong><small></small></div></li>
+                                <li data-step="joined"><div class="dot"></div><div class="txt"><strong>Joining</strong><small></small></div></li>
+                            </ol>
+                        </div>
+                    </section>
+
+                    <section class="rec-card">
+                        <div class="rec-card-body">
+                            <div class="rec-facts">
+                                <div class="rec-fact"><span>Expected</span><b id="factExpected">-</b></div>
+                                <div class="rec-fact"><span>Offered</span><b id="factOffered">-</b></div>
+                            </div>
+                            <div class="small mt-2 text-rec-soft" id="factDiff"></div>
+                            {% if candidate %}
+                            <hr class="my-3 divider-rec">
+                            <div class="rec-meta">
+                                <div><i class="bi bi-clock-history me-1"></i>Added {{ candidate.created_at|date:"d M Y, h:i A" }}{% if candidate.created_by %} by {{ candidate.created_by.get_full_name|default:candidate.created_by.username }}{% endif %}</div>
+                                <div><i class="bi bi-pencil me-1"></i>Last updated {{ candidate.updated_at|date:"d M Y, h:i A" }}</div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sticky save bar -->
+        <div class="rec-actions">
+            <span class="hint"><i class="bi bi-info-circle me-1"></i>Fields marked <span class="rec-req ms-0">*</span> are required.</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ back }}" class="btn rec-btn-ghost">Cancel</a>
+                {% if not candidate %}
+                <button type="submit" name="save_and_add" value="1" class="btn rec-btn-outline">
+                    <i class="bi bi-plus-lg me-1"></i>Save &amp; add another
+                </button>
+                {% endif %}
+                <button type="submit" class="btn rec-btn-primary"><i class="bi bi-check2 me-1"></i>{% if candidate %}Save changes{% else %}Save candidate{% endif %}</button>
+            </div>
+        </div>
+    </form>
+
+    {% if can_delete %}
+    <form method="post" action="{% url 'app:candidate_delete' candidate.pk %}" class="mt-3"
+          data-confirm="Delete candidate {{ candidate.candidate_name }}? This cannot be undone.">
+        {% csrf_token %}
+        <input type="hidden" name="back" value="{{ back }}">
+        <button type="submit" class="rec-danger"><i class="bi bi-trash me-1"></i>Delete this candidate</button>
+    </form>
+    {% endif %}
+</div>
+{{ opening_data|json_script:"opening-data" }}
+{{ stage_fields|json_script:"stage-fields" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/candidate_form.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+{% endblock %}

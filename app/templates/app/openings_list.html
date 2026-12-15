@@ -1,0 +1,252 @@
+{% extends "app/base.html" %}
+{% load static %}
+{% load hrm_format %}
+
+{% block title %}Open Positions | Hiring{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Open Positions{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page rec-wide">
+    {% include "app/partials/rec_tabs.html" %}
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="rec-title">Open Positions</h2>
+            <p class="rec-sub">Job profiles you're hiring for, and who closed each one and when.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 rec-head-actions">
+            <a href="{% url 'app:opening_export' %}?{{ querystring }}" class="btn rec-btn-light"><i class="bi bi-download me-1"></i>Export</a>
+            {% if can_add %}
+            <a href="{% url 'app:opening_add' %}" class="btn rec-btn-primary"><i class="bi bi-plus-lg me-1"></i>New opening</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="rec-stats">
+        <a class="rec-stat {% if f.status == 'OPEN' %}on{% endif %}" href="?status=OPEN">
+            <div class="label">Open positions</div>
+            <div class="value text-rec-green">{{ stats.open }}</div>
+        </a>
+        <a class="rec-stat" href="?status=OPEN">
+            <div class="label">Vacancies to fill</div>
+            <div class="value">{{ stats.vacancies_left }}</div>
+        </a>
+        <a class="rec-stat {% if f.status == 'ON_HOLD' %}on{% endif %}" href="?status=ON_HOLD">
+            <div class="label">On hold</div>
+            <div class="value text-rec-amber">{{ stats.on_hold }}</div>
+        </a>
+        <a class="rec-stat" href="?status=CLOSED&date_from={{ today|date:'Y-m' }}-01">
+            <div class="label">Closed this month</div>
+            <div class="value text-accent-strong">{{ stats.closed_month }}</div>
+        </a>
+        <div class="rec-stat">
+            <div class="label">Avg. time to close</div>
+            <div class="value">{% if stats.avg_days is not None %}{{ stats.avg_days }} <small>days</small>{% else %}-{% endif %}</div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4 rec-list-card">
+        <div class="card-body p-4">
+            <div class="op-status-tabs">
+                {% for key, label, count in tabs %}
+                    <a href="?{% if tab_query %}{{ tab_query }}&{% endif %}status={{ key }}" class="{% if f.status == key %}active{% endif %}">{{ label }} <span>{{ count }}</span></a>
+                {% endfor %}
+            </div>
+
+            <button class="btn rec-btn-light w-100 justify-content-between align-items-center rec-filter-toggle mb-3" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#opFilters" aria-expanded="{% if active_filters %}true{% else %}false{% endif %}">
+                <span><i class="bi bi-sliders me-2"></i>Filters{% if active_filters %} <span class="badge rounded-pill bg-rec-green">{{ active_filters }}</span>{% endif %}</span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
+            <form method="get" class="row g-3 align-items-end mb-3 collapse d-lg-flex {% if active_filters %}show{% endif %}" id="opFilters">
+                <input type="hidden" name="status" value="{{ f.status }}">
+                <div class="col-12 col-lg-4">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="q" value="{{ f.q }}" class="form-control" placeholder="Position, description, remarks">
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label">Location</label>
+                    <select name="location" class="form-select">
+                        <option value="">All</option>
+                        {% for loc in locations %}<option value="{{ loc.pk }}" {% if f.location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label">Closed by</label>
+                    <select name="closed_by" class="form-select">
+                        <option value="">Any agency</option>
+                        <option value="direct" {% if f.closed_by == "direct" %}selected{% endif %}>Direct / walk-in</option>
+                        {% for a in agencies %}<option value="{{ a.pk }}" {% if f.closed_by == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label class="form-label">Priority</label>
+                    <select name="priority" class="form-select">
+                        <option value="">Any</option>
+                        {% for v, l in priorities %}<option value="{{ v }}" {% if f.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label">{{ f.date_field }} from</label>
+                    <input type="date" name="date_from" value="{{ f.date_from }}" class="form-control">
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label">{{ f.date_field }} to</label>
+                    <input type="date" name="date_to" value="{{ f.date_to }}" class="form-control">
+                </div>
+                <div class="col-6 col-lg-3 d-flex gap-2">
+                    <button class="btn rec-btn-primary flex-fill h-44" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+                    <a href="?status={{ f.status }}" class="btn rec-btn-light d-flex align-items-center h-44">Reset</a>
+                </div>
+            </form>
+
+            {% if openings %}
+            <!-- Desktop table -->
+            <div class="table-responsive d-none d-xl-block">
+                <table class="table rec-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Sr.</th>
+                            <th>Position</th>
+                            <th>Filled</th>
+                            <th>Opened</th>
+                            <th>Status</th>
+                            <th>Closed by</th>
+                            <th>Closed on</th>
+                            <th class="text-end">Candidates</th>
+                            {% if can_change %}<th></th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for o in openings %}
+                        <tr class="op-row" data-href="{% url 'app:opening_detail' o.pk %}?back={{ request.get_full_path|urlencode }}">
+                            <td class="text-muted">{{ sr_start|add:forloop.counter }}</td>
+                            <td>
+                                <a href="{% url 'app:opening_detail' o.pk %}?back={{ request.get_full_path|urlencode }}" class="op-title">{{ o.title }}</a>
+                                <div class="op-sub">
+                                    <span><i class="bi bi-geo-alt"></i>{{ o.location.name|default:"Any location" }}</span>
+                                    <span class="rec-pri {{ o.priority }}">{{ o.get_priority_display }}</span>
+                                    {% if o.salary_min or o.salary_max %}<span><i class="bi bi-cash"></i>{% if o.salary_min %}&#8377;{{ o.salary_min|inr }}{% endif %}{% if o.salary_min and o.salary_max %}-{% endif %}{% if o.salary_max %}{% if not o.salary_min %}up to {% endif %}&#8377;{{ o.salary_max|inr }}{% endif %}</span>{% endif %}
+                                </div>
+                            </td>
+                            <td class="minw-140">
+                                <div class="op-fill">
+                                    <div class="rec-bar flex-fill"><span data-width="{% widthratio o.filled o.vacancies 100 %}"></span></div>
+                                    <b>{{ o.filled }} / {{ o.vacancies }}</b>
+                                </div>
+                            </td>
+                            <td class="text-nowrap">
+                                {{ o.opened_on|date:"d-m-Y" }}
+                                <div class="small {% if o.is_overdue %}op-overdue{% else %}text-muted{% endif %}">
+                                    {% if o.is_active %}{{ o.days_open }} day{{ o.days_open|pluralize }} open{% if o.is_overdue %} &middot; overdue{% endif %}
+                                    {% elif o.status == "CLOSED" %}closed in {{ o.days_open }} day{{ o.days_open|pluralize }}{% endif %}
+                                </div>
+                            </td>
+                            <td><span class="rec-st {{ o.status }}">{% if o.status == "CLOSED" %}Closed{% else %}{{ o.get_status_display }}{% endif %}</span></td>
+                            <td class="op-closed">
+                                {% if o.status == "CLOSED" %}
+                                    <b>{{ o.closed_by_name }}</b>
+                                    {% if o.closed_by_candidate %}<small>{{ o.closed_by_candidate.candidate_name }}</small>{% endif %}
+                                {% elif o.status == "CANCELLED" %}<span class="text-muted">Cancelled</span>
+                                {% else %}<span class="text-muted">-</span>{% endif %}
+                            </td>
+                            <td class="text-nowrap">{% if o.closed_on %}{{ o.closed_on|date:"d-m-Y" }}{% else %}<span class="text-muted">-</span>{% endif %}</td>
+                            <td class="text-end">
+                                <a href="{% url 'app:recruitment_list' %}?opening={{ o.pk }}" class="rec-link" title="Candidates for this opening">{{ o.total_candidates }}</a>
+                                {% if o.in_pipeline %}<div class="small text-muted">{{ o.in_pipeline }} in process</div>{% endif %}
+                            </td>
+                            {% if can_change %}
+                            <td class="text-end"><a href="{% url 'app:opening_edit' o.pk %}?back={{ request.get_full_path|urlencode }}" class="rec-icon-btn" title="Edit"><i class="bi bi-pencil"></i></a></td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Phone / tablet cards -->
+            <div class="d-xl-none row row-cols-1 row-cols-md-2 g-0 gx-md-3">
+                {% for o in openings %}
+                <div class="col">
+                <a class="op-card" href="{% url 'app:opening_detail' o.pk %}?back={{ request.get_full_path|urlencode }}">
+                    <div class="top">
+                        <div>
+                            <div class="op-title">{{ o.title }}</div>
+                            <div class="op-sub"><span><i class="bi bi-geo-alt"></i>{{ o.location.name|default:"Any location" }}</span><span class="rec-pri {{ o.priority }}">{{ o.get_priority_display }}</span></div>
+                        </div>
+                        <span class="rec-st {{ o.status }}">{% if o.status == "CLOSED" %}Closed{% else %}{{ o.get_status_display }}{% endif %}</span>
+                    </div>
+                    <div class="op-fill mt-3">
+                        <div class="rec-bar flex-fill"><span data-width="{% widthratio o.filled o.vacancies 100 %}"></span></div>
+                        <b>{{ o.filled }} / {{ o.vacancies }} filled</b>
+                    </div>
+                    <div class="meta">
+                        {% if o.status == "CLOSED" %}
+                            <span>Closed by <b>{{ o.closed_by_name }}</b></span><span><b>{{ o.closed_on|date:"d M Y" }}</b></span>
+                        {% elif o.status == "CANCELLED" %}
+                            <span>Cancelled</span><span><b>{{ o.closed_on|date:"d M Y" }}</b></span>
+                        {% else %}
+                            <span>Opened <b>{{ o.opened_on|date:"d M" }}</b> &middot; <span class="{% if o.is_overdue %}op-overdue{% endif %}">{{ o.days_open }}d open</span></span>
+                            <span><b>{{ o.total_candidates }}</b> candidate{{ o.total_candidates|pluralize }}</span>
+                        {% endif %}
+                    </div>
+                </a>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if page_obj.has_other_pages %}
+            <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                <div class="small text-muted">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</div>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page_obj.previous_page_number }}">&laquo;</a></li>{% endif %}
+                    <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ page_obj.next_page_number }}">&raquo;</a></li>{% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+
+            {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-briefcase fs-1 d-block mb-2"></i>
+                    No openings in this view.
+                    {% if can_add %}<br><a href="{% url 'app:opening_add' %}" class="rec-link">Add an opening</a> when a department needs people.{% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if closed_summary %}
+    <div class="card border-0 shadow-sm rec-list-card">
+        <div class="card-body p-4">
+            <h3 class="h6 mb-1"><i class="bi bi-trophy me-2"></i>Positions closed by agency</h3>
+            <p class="small text-muted mb-3">All time. Click a row to see which positions they closed.</p>
+            <div class="table-responsive">
+                <table class="table op-sum mb-0">
+                    <thead><tr><th>Agency</th><th class="text-end">Positions closed</th></tr></thead>
+                    <tbody>
+                    {% for r in closed_summary %}
+                        <tr>
+                            <td><a href="?status=CLOSED&closed_by={% if r.id %}{{ r.id }}{% else %}direct{% endif %}" class="rec-link">{{ r.name }}</a></td>
+                            <td class="text-end fw-semibold">{{ r.closed }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/openings_list.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/openings_list.css' %}">
+{% endblock %}

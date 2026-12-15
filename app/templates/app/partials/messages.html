@@ -1,0 +1,37 @@
+{# Messages: pop-up toasts inside the app (toast=True), inline alerts on sign-in pages. #}
+{% if messages %}
+    {% if toast %}
+        <div class="bp-toasts" aria-live="polite">
+            {% for message in messages %}
+                {% with level=message.tags|default:"info" %}
+                <div class="bp-toast bp-toast-{% if level == 'error' %}danger{% else %}{{ level }}{% endif %}"
+                     role="{% if level == 'error' or level == 'warning' %}alert{% else %}status{% endif %}"
+                     data-toast data-autohide="{% if level == 'error' %}0{% elif level == 'warning' %}12000{% else %}7000{% endif %}">
+                    <span class="bp-toast-icon">
+                        {% if level == "success" %}<i class="bi bi-check-lg"></i>
+                        {% elif level == "error" %}<i class="bi bi-x-lg"></i>
+                        {% elif level == "warning" %}<i class="bi bi-exclamation-lg"></i>
+                        {% else %}<i class="bi bi-info-lg"></i>{% endif %}
+                    </span>
+                    <span class="bp-toast-text">{{ message }}</span>
+                    <button type="button" class="bp-toast-close" data-toast-close aria-label="Close"><i class="bi bi-x"></i></button>
+                    <span class="bp-toast-bar"></span>
+                </div>
+                {% endwith %}
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bp-messages">
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                    {% if message.tags == "success" %}<i class="bi bi-check-circle-fill"></i>
+                    {% elif message.tags == "error" %}<i class="bi bi-x-circle-fill"></i>
+                    {% elif message.tags == "warning" %}<i class="bi bi-exclamation-triangle-fill"></i>
+                    {% else %}<i class="bi bi-info-circle-fill"></i>{% endif %}
+                    <span>{{ message }}</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endif %}

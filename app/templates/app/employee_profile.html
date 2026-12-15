@@ -1,0 +1,337 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}{{ employee.name }} | Person Profile{% endblock %}
+{% block page_title %}Person Profile{% endblock %}
+{% block mobile_page_title %}Profile{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'app/css/pages/employee_profile.css' %}">{% endblock %}
+
+{% block content %}
+{{ employee_picker|json_script:"employeePickerData" }}
+
+<div class="pp">
+
+    {# ================= Hero ================= #}
+    <section class="pp-hero" aria-label="{{ employee.name }}">
+        <div class="pp-hero-top">
+            <nav class="pp-crumbs" aria-label="Breadcrumb">
+                <a href="{% url 'app:employee_list' %}"><i class="bi bi-people"></i>People</a>
+                <i class="bi bi-chevron-right"></i>
+                <span>{{ employee.emp_id }}</span>
+            </nav>
+            <div class="switcher">
+                <i class="bi bi-search"></i>
+                <input type="text" id="employeeSwitcher"
+                       data-current-pk="{{ employee.pk }}" data-year="{{ year }}" data-month="{{ month }}"
+                       data-base-url="{% url 'app:employee_profile' employee.pk %}"
+                       placeholder="Jump to another person..." autocomplete="off" aria-label="Jump to another person">
+                <div class="switcher-results" id="switcherResults" role="listbox"></div>
+            </div>
+        </div>
+
+        <div class="pp-hero-main">
+            <div class="pp-id">
+                <span class="pp-avatar" aria-hidden="true">{{ employee.name|first|upper }}</span>
+                <div>
+                    <h2>{{ employee.name }}</h2>
+                    <p class="pp-role">{{ employee.designation }}{% if employee.location %} <span>&middot;</span> {{ employee.location }}{% endif %}</p>
+                    <div class="pp-tags">
+                        <span class="pp-tag pp-tag-id"><i class="bi bi-person-vcard"></i>{{ employee.emp_id }}</span>
+                        <span class="pp-tag">{{ employee.get_employment_type_display }}</span>
+                        {% if employee.is_active %}
+                            <span class="pp-tag pp-tag-ok"><i class="bi bi-circle-fill"></i>Active</span>
+                        {% else %}
+                            <span class="pp-tag pp-tag-off"><i class="bi bi-circle"></i>Inactive</span>
+                            {% if employee.rehire_eligible == "NO" %}<span class="pp-tag pp-tag-bad">Do NOT rehire</span>
+                            {% elif employee.rehire_eligible == "REVIEW" %}<span class="pp-tag pp-tag-warn">Rehire after review</span>
+                            {% elif employee.rehire_eligible == "YES" %}<span class="pp-tag pp-tag-ok">Rehire OK</span>{% endif %}
+                        {% endif %}
+                        <span class="pp-tag{% if payroll.bonus_eligible %} pp-tag-gold{% endif %}"><i class="bi bi-gift"></i>{{ payroll.bonus_status }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pp-actions">
+                {% if can_edit_employee %}
+                    <a href="{% url 'app:employee_edit' employee.pk %}" class="btn btn-primary"><i class="bi bi-pencil-square"></i>Edit</a>
+                    <form method="post" action="{% url 'app:employee_reset_password' employee.pk %}"
+                          data-confirm="Generate a new portal password for this employee?">
+                        {% csrf_token %}
+                        <button type="submit" class="btn pp-btn-glass"><i class="bi bi-key"></i>{% if login_account %}Reset Password{% else %}Create Login{% endif %}</button>
+                    </form>
+                    {% if employee.is_active %}
+                        <a href="{% url 'app:employee_disable' employee.pk %}" class="btn pp-btn-glass pp-btn-danger"><i class="bi bi-person-x"></i>Disable</a>
+                    {% else %}
+                        <a href="{% url 'app:employee_enable' employee.pk %}" class="btn pp-btn-glass"><i class="bi bi-person-check"></i>Enable / Re-hire</a>
+                    {% endif %}
+                {% endif %}
+                {% if can_view_payroll %}
+                    <a href="{% url 'app:salary_slip_download' employee.pk %}?year={{ year }}&amp;month={{ month }}" class="btn pp-btn-glass"><i class="bi bi-file-earmark-arrow-down"></i>Payslip PDF</a>
+                {% else %}
+                    <span class="pp-note"><i class="bi bi-lock"></i>Payslip download requires HR/staff access.</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <form method="get" class="pp-month" aria-label="Month">
+            <i class="bi bi-calendar3"></i>
+            <select name="month" class="form-select" aria-label="Month">
+                <option value="1" {% if month == 1 %}selected{% endif %}>January</option>
+                <option value="2" {% if month == 2 %}selected{% endif %}>February</option>
+                <option value="3" {% if month == 3 %}selected{% endif %}>March</option>
+                <option value="4" {% if month == 4 %}selected{% endif %}>April</option>
+                <option value="5" {% if month == 5 %}selected{% endif %}>May</option>
+                <option value="6" {% if month == 6 %}selected{% endif %}>June</option>
+                <option value="7" {% if month == 7 %}selected{% endif %}>July</option>
+                <option value="8" {% if month == 8 %}selected{% endif %}>August</option>
+                <option value="9" {% if month == 9 %}selected{% endif %}>September</option>
+                <option value="10" {% if month == 10 %}selected{% endif %}>October</option>
+                <option value="11" {% if month == 11 %}selected{% endif %}>November</option>
+                <option value="12" {% if month == 12 %}selected{% endif %}>December</option>
+            </select>
+            <input type="number" name="year" class="form-control" value="{{ year }}" min="2000" max="2100" aria-label="Year">
+            <button type="submit" class="btn btn-light">Show month</button>
+            <span class="pp-month-info">{{ payroll.month_name }} {{ year }} &middot; {{ payroll.days_in_month }} days</span>
+        </form>
+    </section>
+
+    {% if not employee.is_active %}
+        <div class="pp-exit {% if employee.rehire_eligible == 'NO' %}is-bad{% elif employee.rehire_eligible == 'REVIEW' %}is-warn{% endif %}">
+            <i class="bi bi-person-x"></i>
+            <div>
+                <strong>Left / disabled</strong>{% if employee.exit_date %} &middot; last working day {{ employee.exit_date|date:"d M Y" }}{% endif %}
+                <p><b>Reason:</b> {% if employee.exit_reason %}{{ employee.get_exit_reason_display }}{% else %}<em>not recorded</em>{% endif %}
+                   &middot; <b>Rehire:</b> {% if employee.rehire_eligible %}{{ employee.get_rehire_eligible_display }}{% else %}<em>not recorded</em>{% endif %}</p>
+                {% if employee.exit_remarks %}<p class="pp-exit-remarks">{{ employee.exit_remarks|linebreaksbr }}</p>{% endif %}
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="pp-layout">
+
+        {# ================= Side: facts ================= #}
+        <aside class="pp-side">
+            <section class="pp-card">
+                <h3><i class="bi bi-briefcase"></i>Work</h3>
+                <dl class="pp-facts">
+                    <div><dt>Designation</dt><dd>{{ employee.designation }}</dd></div>
+                    <div><dt>Location</dt><dd>{{ employee.location|default:"-" }}</dd></div>
+                    <div><dt>Staff type</dt><dd>{{ payroll.staff_group_label }} &middot; {{ employee.get_employment_type_display }}</dd></div>
+                    <div><dt>Shift</dt><dd>{{ employee.shift_rule.name|default:"Not assigned" }}</dd></div>
+                    <div><dt>Joined</dt><dd>{{ employee.joining_date|date:"d M Y" }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="pp-card">
+                <h3><i class="bi bi-person-lines-fill"></i>Contact</h3>
+                <dl class="pp-facts">
+                    <div><dt>Mobile</dt><dd class="bp-num">{{ employee.mobile_number|default:"-" }}</dd></div>
+                    <div><dt>Email</dt><dd>{{ employee.email|default:"-" }}</dd></div>
+                    <div><dt>Address</dt><dd>{{ employee.current_address|default:"-" }}</dd></div>
+                </dl>
+            </section>
+
+            {% if can_view_payroll %}
+                <section class="pp-card">
+                    <h3><i class="bi bi-wallet2"></i>Pay</h3>
+                    <dl class="pp-facts">
+                        <div><dt>Monthly salary</dt><dd class="bp-num">₹{{ payroll.monthly_salary|floatformat:2 }}</dd></div>
+                        <div><dt>Daily rate</dt><dd class="bp-num">₹{{ payroll.daily_rate|floatformat:2 }}</dd></div>
+                    </dl>
+                    <h4>Salary history</h4>
+                    <ol class="pp-timeline">
+                        {% for rev in salary_history %}
+                            <li><span>from {{ rev.effective_from|date:"M Y" }}</span><b class="bp-num">₹{{ rev.ctc_pm|floatformat:0 }}</b></li>
+                        {% empty %}
+                            <li class="pp-muted">No revisions yet</li>
+                        {% endfor %}
+                    </ol>
+                    {% if open_advances %}
+                        <h4>Advances / loans</h4>
+                        <ol class="pp-timeline">
+                            {% for adv in open_advances %}
+                                <li><span>{{ adv.get_kind_display }} &middot; {{ adv.given_on|date:"d M Y" }}</span><b class="bp-num">₹{{ adv.outstanding|floatformat:0 }} left</b></li>
+                            {% endfor %}
+                        </ol>
+                        <a href="{% url 'app:advance_list' %}?q={{ employee.emp_id }}&amp;status=all" class="pp-link">Manage advances <i class="bi bi-arrow-right"></i></a>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </aside>
+
+        {# ================= Main: tabs ================= #}
+        <div class="pp-main">
+            <ul class="nav pp-tabs" role="tablist">
+                <li role="presentation"><button class="active" id="pp-tab-month" data-bs-toggle="tab" data-bs-target="#pp-month" type="button" role="tab" aria-controls="pp-month" aria-selected="true"><i class="bi bi-speedometer2"></i>Month summary</button></li>
+                <li role="presentation"><button id="pp-tab-days" data-bs-toggle="tab" data-bs-target="#pp-days" type="button" role="tab" aria-controls="pp-days" aria-selected="false"><i class="bi bi-calendar-week"></i>Attendance <span class="pp-count">{{ payroll.attendance_count }}</span></button></li>
+                {% if can_view_payroll %}
+                <li role="presentation"><button id="pp-tab-pay" data-bs-toggle="tab" data-bs-target="#pp-pay" type="button" role="tab" aria-controls="pp-pay" aria-selected="false"><i class="bi bi-receipt"></i>Payslip preview</button></li>
+                {% endif %}
+                <li role="presentation"><button id="pp-tab-history" data-bs-toggle="tab" data-bs-target="#pp-history" type="button" role="tab" aria-controls="pp-history" aria-selected="false"><i class="bi bi-clock-history"></i>History</button></li>
+            </ul>
+
+            <div class="tab-content">
+
+                {# ---------- Month summary ---------- #}
+                <section class="tab-pane fade show active" id="pp-month" role="tabpanel" aria-labelledby="pp-tab-month">
+                    <div class="pp-headline">
+                        <div class="pp-big">
+                            <span>Paid days</span>
+                            <strong class="bp-num">{{ payroll.paid_days }}<small>/ {{ payroll.salary_days|floatformat:0 }}</small></strong>
+                            <em>{{ payroll.present_days }} present &middot; {{ payroll.paid_leave_days }} paid leave</em>
+                        </div>
+                        <div class="pp-big">
+                            <span>Hours worked</span>
+                            <strong class="bp-num">{{ payroll.total_hours_display }}<small>h</small></strong>
+                            <em>{{ payroll.worked_days }} day(s) &middot; avg {{ payroll.avg_hours_display }}/day</em>
+                        </div>
+                        <div class="pp-big{% if payroll.lop_days %} is-bad{% endif %}">
+                            <span>Loss of pay</span>
+                            <strong class="bp-num">{{ payroll.lop_days }}<small>days</small></strong>
+                            <em>{{ payroll.full_day_absent_days }} absent &middot; {{ payroll.half_day_absent_days }} half &middot; {{ payroll.lop_mark_days }} unpaid leave</em>
+                        </div>
+                    </div>
+
+                    <dl class="pp-stats">
+                        <div><dt>Attendance records</dt><dd class="bp-num">{{ payroll.attendance_count }}</dd></div>
+                        <div><dt>Late / early marks</dt><dd class="bp-num">{{ payroll.late_marks }} / {{ payroll.early_marks }}</dd>
+                            {% if payroll.staff_group == "OPS" and payroll.late_fine %}<small>fine ₹{{ payroll.late_fine|floatformat:0 }} (₹{{ payroll.late_fine_per_day|floatformat:0 }} per day)</small>
+                            {% elif payroll.permissions_used %}<small>{{ payroll.permissions_used }} permission used &middot; {{ payroll.effective_late_marks }} counted</small>
+                            {% elif payroll.late_penalty_days %}<small>{{ payroll.late_penalty_days }} day late cut</small>{% endif %}</div>
+                        <div><dt>Missing punch days</dt><dd class="bp-num">{{ payroll.missing_punch_days }}</dd><small>as per Policy Settings</small></div>
+                        <div><dt>Worked on off / holiday</dt><dd class="bp-num">{{ payroll.off_worked_days }}</dd><small>{{ payroll.extra_days }} extra day credit</small></div>
+                        <div><dt>Overtime</dt><dd class="bp-num">{{ payroll.overtime_hours_display }} h</dd></div>
+                        <div><dt>Hours (decimal)</dt><dd class="bp-num">{{ payroll.total_monthly_hours }}</dd>{% if payroll.missing_punch_days %}<small>{{ payroll.missing_punch_days }} missing-punch day(s) not counted</small>{% endif %}</div>
+                    </dl>
+
+                    {% if payroll.staff_group == "OPS" and not payroll.no_attendance %}
+                        <p class="pp-callout"><i class="bi bi-shop"></i>
+                            <span><b>Branch / plant:</b> {{ payroll.credited_days }} day(s) worked (incl. half days &amp; paid leave) &rarr;
+                            <b>{{ payroll.earned_offs }} of {{ payroll.max_paid_offs }} paid offs</b>
+                            (needs {{ payroll.offs_thresholds|join:", " }} days) &middot; hours {{ payroll.credited_hours }} of {{ payroll.ot_threshold_hours }}
+                            {% if payroll.overtime_hours %}&rarr; <b>OT {{ payroll.overtime_hours }} h</b> at ₹{{ payroll.ot_hourly_rate|floatformat:2 }}/h{% endif %}</span>
+                        </p>
+                    {% endif %}
+                    {% if payroll.no_attendance %}
+                        <p class="pp-callout is-warn"><i class="bi bi-exclamation-triangle"></i><span>No attendance for this month &ndash; branch / plant rules (paid offs, OT, late fine) not applied; salary shown without cuts.</span></p>
+                    {% endif %}
+                    {% if payroll.unmarked_days %}
+                        <p class="pp-callout is-warn"><i class="bi bi-calendar-x"></i><span>{{ payroll.unmarked_days }} day(s) of this month have no attendance record yet.</span></p>
+                    {% endif %}
+                </section>
+
+                {# ---------- Attendance days ---------- #}
+                <section class="tab-pane fade" id="pp-days" role="tabpanel" aria-labelledby="pp-tab-days">
+                    <div class="pp-days-head">
+                        <strong>{{ payroll.month_name }} {{ year }}</strong>
+                        <span>{{ payroll.attendance_count }} day(s) &middot; total <b>{{ payroll.total_hours_display }} hrs</b> &middot; avg {{ payroll.avg_hours_display }}/day</span>
+                        <a href="{% url 'app:attendance_list' %}?year={{ year }}&amp;month={{ month }}&amp;q={{ employee.emp_id }}" class="pp-link">Open in calendar <i class="bi bi-arrow-right"></i></a>
+                    </div>
+                    <ol class="pp-days">
+                        {% for row in payroll.month_attendance %}
+                            {% with att=row.record %}
+                            <li class="pp-day pp-day-{{ att.status|lower }}">
+                                <span class="pp-date"><b>{{ att.attendance_date|date:"d" }}</b>{{ att.attendance_date|date:"D" }}</span>
+                                <span class="pp-status">{{ att.get_status_display }}{% if att.missing_punch %} <em class="pp-flag">missing punch</em>{% endif %}{% if att.is_late_mark %} <em class="pp-flag">late</em>{% endif %}</span>
+                                <span class="pp-times bp-num">{{ att.in_time|time:"H:i"|default:"–" }} <i class="bi bi-arrow-right"></i> {{ att.out_time|time:"H:i"|default:"–" }}</span>
+                                <span class="pp-hours bp-num">{% if row.minutes %}{{ row.hours }} h{% else %}–{% endif %}</span>
+                            </li>
+                            {% endwith %}
+                        {% empty %}
+                            <li class="pp-empty"><i class="bi bi-calendar2-x"></i>No attendance records found for this month.</li>
+                        {% endfor %}
+                    </ol>
+                </section>
+
+                {# ---------- Payslip preview ---------- #}
+                {% if can_view_payroll %}
+                <section class="tab-pane fade" id="pp-pay" role="tabpanel" aria-labelledby="pp-tab-pay">
+                    <div class="pp-slip">
+                        <div class="pp-slip-col">
+                            <h4>Earnings</h4>
+                            <ul>
+                                <li><span>Monthly salary</span><b class="bp-num">₹{{ payroll.monthly_salary|floatformat:2 }}</b></li>
+                                <li><span>Extra pay (off-day work / OT)</span><b class="bp-num">₹{{ payroll.other_earnings|floatformat:2 }}</b></li>
+                                <li><span>Bonus this month</span><b class="bp-num">₹{{ payroll.bonus_amount|floatformat:2 }}</b></li>
+                            </ul>
+                        </div>
+                        <div class="pp-slip-col is-minus">
+                            <h4>Deductions</h4>
+                            <ul>
+                                <li><span>Attendance (loss of pay)</span><b class="bp-num">₹{{ payroll.attendance_deduction|floatformat:2 }}</b></li>
+                                <li><span>PF</span><b class="bp-num">₹{{ payroll.pf_deduction|floatformat:2 }}</b></li>
+                                <li><span>ESIC ({{ payroll.esic_percent }}%)</span><b class="bp-num">₹{{ payroll.esic_deduction|floatformat:2 }}</b></li>
+                                <li><span>Professional tax</span><b class="bp-num">₹{{ payroll.pt_deduction|floatformat:2 }}</b></li>
+                                {% if payroll.late_fine %}<li><span>Late / early fine</span><b class="bp-num">₹{{ payroll.late_fine|floatformat:2 }}</b></li>{% endif %}
+                                {% if payroll.advance_deduction %}<li><span>Advance / loan{% for line in payroll.advance_lines %} &middot; {{ line.label }}{% endfor %}</span><b class="bp-num">₹{{ payroll.advance_deduction|floatformat:2 }}</b></li>{% endif %}
+                                <li class="is-total"><span>Total deductions</span><b class="bp-num">₹{{ payroll.total_deductions|floatformat:2 }}</b></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="pp-net">
+                        <div><span>Net salary</span><strong class="bp-num">₹{{ payroll.net_salary|floatformat:2 }}</strong></div>
+                        <div class="is-final"><span>Final payable (incl. bonus)</span><strong class="bp-num">₹{{ payroll.final_payable|floatformat:2 }}</strong></div>
+                    </div>
+                </section>
+                {% endif %}
+
+                {# ---------- History ---------- #}
+                <section class="tab-pane fade" id="pp-history" role="tabpanel" aria-labelledby="pp-tab-history">
+                    <div class="pp-history">
+                        <div class="pp-card">
+                            <h3><i class="bi bi-calendar-x"></i>Time off</h3>
+                            <ol class="pp-list">
+                                {% for leave in payroll.recent_leaves %}
+                                    <li>
+                                        <span>{{ leave.start_date|date:"d M Y" }} &ndash; {{ leave.end_date|date:"d M Y" }}<small>{{ leave.get_leave_type_display }}</small></span>
+                                        {% if leave.status == "APPROVED" %}<span class="badge text-bg-success">Approved</span>
+                                        {% elif leave.status == "PENDING" %}<span class="badge text-bg-warning">Pending</span>
+                                        {% else %}<span class="badge text-bg-danger">Rejected</span>{% endif %}
+                                    </li>
+                                {% empty %}
+                                    <li class="pp-muted">No leave requests found.</li>
+                                {% endfor %}
+                            </ol>
+                        </div>
+                        <div class="pp-card">
+                            <h3><i class="bi bi-cash-stack"></i>Payroll runs</h3>
+                            <ol class="pp-list">
+                                {% for pr in payroll.recent_payrolls %}
+                                    <li>
+                                        <span>{{ pr.month_name }} {{ pr.year }}<small class="bp-num">gross ₹{{ pr.gross_salary|floatformat:2 }} &middot; net ₹{{ pr.net_salary|floatformat:2 }}</small></span>
+                                        <span class="badge text-bg-primary">{{ pr.get_status_display }}</span>
+                                    </li>
+                                {% empty %}
+                                    <li class="pp-muted">No payroll records found.</li>
+                                {% endfor %}
+                            </ol>
+                        </div>
+                    </div>
+
+                    {% if status_history %}
+                        <div class="pp-card pp-status-log">
+                            <h3><i class="bi bi-arrow-left-right"></i>Employment status history</h3>
+                            <ol class="pp-steps">
+                                {% for log in status_history %}
+                                    <li class="{% if log.action == 'DISABLED' %}is-off{% else %}is-on{% endif %}">
+                                        <div class="pp-step-head">
+                                            <b>{% if log.action == "DISABLED" %}Disabled{% else %}Enabled{% endif %}</b>
+                                            <span>{{ log.effective_date|date:"d M Y" }}</span>
+                                        </div>
+                                        <p>{{ log.get_reason_display|default:"-" }}{% if log.action == "DISABLED" %} &middot; rehire: {{ log.get_rehire_eligible_display|default:"-" }}{% endif %}</p>
+                                        {% if log.remarks %}<p class="pp-muted">{{ log.remarks|linebreaksbr }}</p>{% endif %}
+                                        <small>by {{ log.created_by.get_username|default:"system" }} &middot; {{ log.created_at|date:"d M Y H:i" }}</small>
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        </div>
+                    {% endif %}
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'app/js/pages/employee_profile.js' %}" defer></script>{% endblock %}

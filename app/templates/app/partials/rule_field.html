@@ -1,0 +1,22 @@
+{% comment %}One HR rule field. Expects `row` = {field, label, is_check, is_wide} from app/hr_rules_layout.py{% endcomment %}
+{% with f=row.field %}
+{% if row.is_check %}
+    <div class="col-12">
+        <label class="rule-toggle {% if f.errors %}has-error{% endif %}" for="{{ f.id_for_label }}">
+            <span class="rule-toggle-text">
+                <span class="rule-label">{{ row.label }}</span>
+                {% if row.help %}<span class="rule-help">{{ row.help }}</span>{% endif %}
+                {% for error in f.errors %}<span class="text-danger small d-block">{{ error }}</span>{% endfor %}
+            </span>
+            <span class="form-check form-switch m-0">{{ f }}</span>
+        </label>
+    </div>
+{% else %}
+    <div class="{% if row.is_wide %}col-12{% else %}col-md-6{% endif %}"{% if row.show_if %} data-show-if="{{ row.show_if.0 }}" data-show-value="{{ row.show_if.1 }}"{% endif %}{% if row.hidden %} hidden{% endif %}>
+        <label class="rule-label" for="{{ f.id_for_label }}">{{ row.label }}</label>
+        {{ f }}
+        {% if row.help %}<div class="rule-help">{{ row.help }}</div>{% endif %}
+        {% for error in f.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+{% endif %}
+{% endwith %}

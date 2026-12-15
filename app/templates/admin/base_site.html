@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ product_name }} admin{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="icon" type="image/svg+xml" href="{% static product_icon %}">
+<link rel="stylesheet" href="{% static 'vendor/geist/geist.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+    <a href="{% url 'admin:index' %}">
+        <img class="bp-admin-mark" src="{% static product_logo %}" alt="">
+        {{ product_name }} <span class="bp-admin-tag">ADMIN CONSOLE</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}
+
+{% block footer %}
+<div id="footer">
+    <div class="bp-admin-credit">
+        {{ product_full_name }} v{{ product_version }} &middot; {{ credit_line }} &middot;
+        <a href="{{ developer_github }}" target="_blank" rel="noopener noreferrer">GitHub</a> &middot;
+        <a href="{{ developer_website }}" target="_blank" rel="noopener noreferrer">Website</a>
+    </div>
+</div>
+{% endblock %}

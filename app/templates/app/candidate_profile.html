@@ -1,0 +1,217 @@
+{% extends "app/base.html" %}
+{% load static %}
+{% load hrm_format %}
+
+{% block title %}{{ c.candidate_name }} | Hiring{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Candidate{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="rec-crumbs mb-0">
+            <a href="{{ back }}">Recruitment</a><i class="bi bi-chevron-right small"></i><span>{{ c.candidate_name }}</span>
+        </div>
+        <a href="{{ back }}" class="btn rec-btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to tracker</a>
+    </div>
+
+    <!-- ===== Hero ===== -->
+    <div class="rec-hero">
+        <div class="rec-avatar">{{ c.candidate_name|make_list|first|upper }}{% with parts=c.candidate_name.split %}{% if parts|length > 1 %}{{ parts|last|make_list|first|upper }}{% endif %}{% endwith %}</div>
+        <div class="rec-hero-main">
+            <h2>
+                {{ c.candidate_name }}
+                <span class="rec-chip {% if c.final_status == 'REJECTED' or c.final_status == 'NOT_JOINED' %}bad{% elif c.final_status == 'ON_HOLD' or c.status == 'OFFERED' %}warn{% elif c.final_status == 'IN_PROCESS' %}info{% endif %}">
+                    <i class="bi bi-circle-fill fs-dot-sm"></i>{{ c.current_stage }}
+                </span>
+            </h2>
+            <div class="rec-hero-meta">
+                <span><i class="bi bi-briefcase"></i>{% if c.opening %}<a href="{% url 'app:opening_detail' c.opening.pk %}" class="rec-link fw-normal">{{ c.position }}</a>{% else %}{{ c.position }}{% endif %}</span>
+                {% if c.location %}<span><i class="bi bi-geo-alt"></i>{{ c.location.name }}</span>{% endif %}
+                <span><i class="bi bi-building"></i>{{ c.source_name }}</span>
+                <span><i class="bi bi-calendar3"></i>Received {{ c.received_on|date:"d M Y" }}{% if days_in_pipeline is not None and c.final_status == "IN_PROCESS" %} &middot; {{ days_in_pipeline }} day{{ days_in_pipeline|pluralize }} in process{% endif %}</span>
+            </div>
+        </div>
+        <div class="rec-hero-actions">
+            {% if c.mobile_number %}
+                <a href="tel:{{ c.mobile_number }}" class="rec-contact"><i class="bi bi-telephone"></i>Call</a>
+                {% if whatsapp %}<a href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener" class="rec-contact wa"><i class="bi bi-whatsapp"></i>WhatsApp</a>{% endif %}
+            {% endif %}
+            {% if c.email %}<a href="mailto:{{ c.email }}" class="rec-contact"><i class="bi bi-envelope"></i>Email</a>{% endif %}
+            {% if can_change %}
+                <a href="{% url 'app:candidate_edit' c.pk %}?back={{ request.get_full_path|urlencode }}" class="btn rec-btn-primary"><i class="bi bi-pencil-square me-1"></i>Edit / update stage</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if c.final_status == "JOINED" %}
+        {% if c.employee %}
+            <div class="rec-banner ok">
+                <span><i class="bi bi-person-check-fill me-2"></i>Employee record:
+                    <a href="{% url 'app:employee_profile' c.employee.pk %}" class="fw-semibold">{{ c.employee.name }} ({{ c.employee.emp_id }})</a></span>
+            </div>
+        {% elif can_add_employee and c.date_of_joining > today %}
+            <div class="rec-banner info">
+                <span><i class="bi bi-calendar-event me-2"></i>Joining on <strong>{{ c.date_of_joining|date:"d M Y" }}</strong>. You can create the employee record from that day.</span>
+            </div>
+        {% elif can_add_employee %}
+            <div class="rec-banner ok">
+                <span><i class="bi bi-stars me-2"></i>This candidate has joined. Create the employee record with these details pre-filled.</span>
+                <a href="{% url 'app:employee_create' %}?candidate={{ c.pk }}" class="btn rec-btn-primary btn-sm"><i class="bi bi-person-plus me-1"></i>Create employee</a>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- ===== Main ===== -->
+        <div class="col-12 col-lg-8">
+
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-person-vcard"></i></div>
+                    <div><h3>Overview</h3><p>Contact, salary and availability.</p></div>
+                </div>
+                <div class="rec-card-body pt-2">
+                    <div class="rec-kv">
+                        <div><span>Mobile</span>{% if c.mobile_number %}<b><a href="tel:{{ c.mobile_number }}" class="text-reset">{{ c.mobile_number }}</a></b>{% else %}<b class="muted">Not added</b>{% endif %}</div>
+                        <div><span>Email</span>{% if c.email %}<b>{{ c.email }}</b>{% else %}<b class="muted">Not added</b>{% endif %}</div>
+                        <div><span>Opening</span>{% if c.opening %}<b><a href="{% url 'app:opening_detail' c.opening.pk %}" class="rec-link">{{ c.opening }}</a> <span class="rec-st {{ c.opening.status }} badge-xs">{% if c.opening.status == "CLOSED" %}Closed{% else %}{{ c.opening.get_status_display }}{% endif %}</span></b>{% else %}<b class="muted">Not linked</b>{% endif %}</div>
+                        <div><span>Hiring for</span>{% if c.location %}<b>{{ c.location.name }}</b>{% else %}<b class="muted">Not decided</b>{% endif %}</div>
+                        <div><span>Expected salary</span>{% if c.expected_salary is not None %}<b>&#8377;{{ c.expected_salary|inr }} <small class="text-muted fw-normal">/ month</small></b>{% else %}<b class="muted">-</b>{% endif %}</div>
+                        <div><span>Offered salary</span>{% if c.offered_salary is not None %}<b>&#8377;{{ c.offered_salary|inr }} <small class="text-muted fw-normal">/ month</small></b>{% else %}<b class="muted">Not offered</b>{% endif %}</div>
+                        <div><span>Availability</span><b>{% if c.availability == "NOTICE" %}Notice period{% if c.notice_period_days %} &middot; {{ c.notice_period_days }} days{% endif %}{% else %}Immediate{% endif %}</b></div>
+                        <div><span>Offer status</span><b>{{ c.get_status_display }}</b></div>
+                        <div><span>Date of joining</span>{% if c.date_of_joining %}<b>{{ c.date_of_joining|date:"d M Y" }}</b>{% else %}<b class="muted">-</b>{% endif %}</div>
+                        <div><span>Final status</span><b>{{ c.get_final_status_display }}</b></div>
+                        <div><span>Profile received</span><b>{{ c.received_on|date:"d M Y" }}</b></div>
+                        <div><span>By agency</span><b>{{ c.source_name }}</b></div>
+                    </div>
+                    {% if salary_gap %}
+                        <div class="small mt-3 text-rec-soft">
+                            <i class="bi bi-arrow-left-right me-1"></i>
+                            {% if salary_gap.direction == "equal" %}Offer matches the expected salary.
+                            {% else %}Offer is <strong class="text-body">&#8377;{{ salary_gap.amount|inr }} ({{ salary_gap.pct }}%)</strong> {{ salary_gap.direction }} the expected salary.{% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-list-check"></i></div>
+                    <div><h3>Selection stages</h3><p>{% if c.rejected_at %}Rejected at {{ c.rejected_at }}.{% else %}Result of each interview stage.{% endif %}</p></div>
+                </div>
+                <div class="rec-card-body">
+                    <div class="rec-stage-list">
+                        {% for label, value, display in stages %}
+                        <div class="rec-stage-box {{ value|lower }}">
+                            <span>{{ forloop.counter }}. {{ label }}</span>
+                            <b>{% if value == "SELECTED" %}<i class="bi bi-check-circle-fill"></i>{% elif value == "REJECTED" %}<i class="bi bi-x-circle-fill"></i>{% else %}<i class="bi bi-hourglass-split"></i>{% endif %}{{ display }}</b>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-chat-left-text"></i></div>
+                    <div><h3>Remarks</h3><p>Interview feedback and notes.</p></div>
+                </div>
+                <div class="rec-card-body">
+                    {% if c.remarks %}<p class="rec-remarks">{{ c.remarks }}</p>
+                    {% else %}<p class="text-muted small mb-0">No remarks yet.{% if can_change %} <a href="{% url 'app:candidate_edit' c.pk %}?back={{ request.get_full_path|urlencode }}" class="rec-link">Add one</a>{% endif %}</p>{% endif %}
+                </div>
+            </section>
+
+            <section class="rec-card">
+                <div class="rec-card-head">
+                    <div class="rec-step"><i class="bi bi-clock-history"></i></div>
+                    <div><h3>Activity</h3><p>Who changed what, newest first.</p></div>
+                </div>
+                <div class="rec-card-body">
+                    {% if activity %}
+                    <ul class="rec-timeline">
+                        {% for a in activity %}
+                        <li>
+                            <div class="head"><b>{{ a.title }}</b> by {{ a.who }}</div>
+                            <div class="when">{{ a.when|date:"d M Y, h:i A" }}</div>
+                            {% if a.changes %}
+                            <div class="chg">
+                                {% for ch in a.changes %}
+                                    <div>{{ ch.field }}: <s>{{ ch.old }}</s> <i class="bi bi-arrow-right small"></i> <b>{{ ch.new }}</b></div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                        <p class="text-muted small mb-0">No changes recorded yet.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <!-- ===== Side ===== -->
+        <div class="col-12 col-lg-4">
+            <div class="rec-aside">
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step"><i class="bi bi-diagram-3"></i></div>
+                        <div><h3>Pipeline</h3><p>Where this candidate stands.</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        <ol class="rec-flow">
+                            {% for s in steps %}
+                            <li class="{{ s.state }}">
+                                <div class="dot">{% if s.icon %}<i class="bi {{ s.icon }}"></i>{% endif %}</div>
+                                <div class="txt"><strong>{{ s.label }}</strong>{% if s.note %}<small>{{ s.note }}</small>{% endif %}</div>
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </div>
+                </section>
+
+                <section class="rec-card">
+                    <div class="rec-card-head">
+                        <div class="rec-step"><i class="bi bi-building"></i></div>
+                        <div><h3>Source</h3><p>{% if c.agency %}Shared by agency{% else %}Direct / walk-in / referral{% endif %}</p></div>
+                    </div>
+                    <div class="rec-card-body">
+                        {% if c.agency %}
+                            <div class="fw-semibold mb-1">{{ c.agency.name }}{% if not c.agency.is_active %} <span class="badge text-bg-secondary">Inactive</span>{% endif %}</div>
+                            {% if c.agency.contact_person %}<div class="rec-agency-line"><i class="bi bi-person"></i>{{ c.agency.contact_person }}</div>{% endif %}
+                            {% if c.agency.phone %}<div class="rec-agency-line"><i class="bi bi-telephone"></i><a href="tel:{{ c.agency.phone }}" class="text-reset">{{ c.agency.phone }}</a></div>{% endif %}
+                            {% if c.agency.email %}<div class="rec-agency-line"><i class="bi bi-envelope"></i><a href="mailto:{{ c.agency.email }}" class="text-reset">{{ c.agency.email }}</a></div>{% endif %}
+                            {% if c.agency.fee_terms %}<div class="rec-agency-line"><i class="bi bi-receipt"></i>{{ c.agency.fee_terms }}</div>{% endif %}
+                            <a href="{% url 'app:recruitment_list' %}?agency={{ c.agency.pk }}" class="small d-inline-block mt-2 rec-link">All candidates from this agency <i class="bi bi-arrow-right"></i></a>
+                        {% else %}
+                            <p class="small text-muted mb-0">No agency fee applies.</p>
+                        {% endif %}
+                        <hr class="my-3 divider-rec">
+                        <div class="rec-meta">
+                            <div><i class="bi bi-plus-circle me-1"></i>Added {{ c.created_at|date:"d M Y, h:i A" }}{% if c.created_by %} by {{ c.created_by.get_full_name|default:c.created_by.username }}{% endif %}</div>
+                            <div><i class="bi bi-pencil me-1"></i>Updated {{ c.updated_at|date:"d M Y, h:i A" }}</div>
+                        </div>
+                        {% if can_delete %}
+                        <form method="post" action="{% url 'app:candidate_delete' c.pk %}" class="mt-3"
+                              data-confirm="Delete candidate {{ c.candidate_name }}? This cannot be undone.">
+                            {% csrf_token %}
+                            <input type="hidden" name="back" value="{{ back }}">
+                            <button type="submit" class="rec-danger"><i class="bi bi-trash me-1"></i>Delete candidate</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+{% endblock %}

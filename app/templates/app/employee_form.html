@@ -1,0 +1,153 @@
+{% extends "app/base.html" %}
+
+{% block title %}
+    {{ page_title }}
+{% endblock %}
+
+{% block page_title %}
+    {{ page_title }}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">
+                {{ page_title }}
+            </h2>
+
+            <p class="text-muted mb-0">
+                Update employee information
+            </p>
+        </div>
+
+        <a
+            href="{% url 'app:employee_list' %}"
+            class="btn btn-outline-secondary"
+        >
+            Back to Employees
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+
+            <form method="post">
+                {% csrf_token %}
+
+                {% if from_candidate %}
+                    <div class="alert alert-info">
+                        <i class="bi bi-person-check me-1"></i>
+                        Pre-filled from recruitment candidate <strong>{{ from_candidate.candidate_name }}</strong>
+                        ({{ from_candidate.position }}{% if from_candidate.agency %}, via {{ from_candidate.agency.name }}{% endif %}).
+                        Check the details and fill the rest - the candidate will be linked to this employee.
+                    </div>
+                {% endif %}
+
+                {% if past_matches %}
+                    <div class="alert alert-warning">
+                        <strong><i class="bi bi-exclamation-triangle me-1"></i>This mobile number belongs to a former employee.</strong>
+                        Check the exit details before hiring again:
+                        <ul class="mb-2 mt-2">
+                        {% for ex in past_matches %}
+                            <li>
+                                <a href="{% url 'app:employee_profile' ex.pk %}" target="_blank" rel="noopener">{{ ex.name }} ({{ ex.emp_id }})</a>
+                                &middot; left {{ ex.exit_date|date:"d M Y"|default:"-" }}
+                                &middot; {{ ex.get_exit_reason_display|default:"reason not recorded" }}
+                                &middot;
+                                {% if ex.rehire_eligible == "NO" %}<span class="badge text-bg-danger">Do NOT rehire</span>
+                                {% elif ex.rehire_eligible == "REVIEW" %}<span class="badge text-bg-warning">Rehire after review</span>
+                                {% elif ex.rehire_eligible == "YES" %}<span class="badge text-bg-success">Rehire OK</span>
+                                {% else %}<span class="badge text-bg-secondary">Rehire not recorded</span>{% endif %}
+                                {% if ex.exit_remarks %}<div class="small">{{ ex.exit_remarks }}</div>{% endif %}
+                            </li>
+                        {% endfor %}
+                        </ul>
+                        <div class="small mb-2">Tip: to bring the same person back, open the old profile and use
+                            <strong>Enable / Re-hire</strong> - this keeps their full history in one place.</div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="confirm_former_employee" value="1" id="confirmFormer">
+                            <label class="form-check-label fw-semibold" for="confirmFormer">I have checked - create a new employee record anyway</label>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="row g-3">
+                    {% for field in form %}
+                        <div
+                            class="
+                                {% if field.name == 'current_address' or field.name == 'permanent_address' %}
+                                    col-12
+                                {% elif field.field.widget.input_type == 'checkbox' %}
+                                    col-md-3
+                                {% else %}
+                                    col-md-6
+                                {% endif %}
+                            "
+                        >
+                            {% if field.field.widget.input_type == "checkbox" %}
+                                <div class="form-check mt-4">
+                                    {{ field }}
+
+                                    <label
+                                        class="form-check-label"
+                                        for="{{ field.id_for_label }}"
+                                    >
+                                        {{ field.label }}
+                                    </label>
+                                </div>
+                            {% else %}
+                                <label
+                                    class="form-label"
+                                    for="{{ field.id_for_label }}"
+                                >
+                                    {{ field.label }}
+                                </label>
+
+                                {{ field }}
+
+                                {% if field.help_text %}
+                                    <div class="form-text">
+                                        {{ field.help_text }}
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+
+                            {% for error in field.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ error }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        <i class="bi bi-save me-1"></i>
+                        {{ submit_label }}
+                    </button>
+
+                    <a
+                        href="{% url 'app:employee_list' %}"
+                        class="btn btn-outline-secondary"
+                    >
+                        Cancel
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

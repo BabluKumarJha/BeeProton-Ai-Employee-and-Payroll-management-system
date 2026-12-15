@@ -1,0 +1,259 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Remote Work{% endblock %}
+{% block page_title %}Remote Work{% endblock %}
+{% block mobile_page_title %}Work from home{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/wfh.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/wfh_list.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="wfh wfh-hr">
+    <div class="head">
+        <div>
+            <h1>Work from home</h1>
+            <p>For head office staff. On an approved day they punch in and punch out from their employee portal, and can write down what they worked on.</p>
+        </div>
+        {% if can_add %}
+        <button class="w-btn w-btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#addWfh"
+                aria-expanded="{% if form.errors %}true{% else %}false{% endif %}" aria-controls="addWfh">
+            <i class="bi bi-plus-lg"></i> Add remote work day
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="today">
+        <div class="today-date">
+            <strong>{{ today|date:"l" }}</strong>
+            <span>{{ today|date:"j F Y" }}</span>
+        </div>
+        <a class="fact" href="?tab=daily&from={{ today|date:'Y-m-d' }}&to={{ today|date:'Y-m-d' }}">
+            <b>{{ counts.today }}</b> approved for today
+        </a>
+        <a class="fact" href="?tab=daily&from={{ today|date:'Y-m-d' }}&to={{ today|date:'Y-m-d' }}">
+            {% if counts.punched_in_now %}<span class="live" aria-hidden="true"></span>{% endif %}
+            <b>{{ counts.punched_in_now }}</b> punched in right now
+        </a>
+        {% if counts.pending %}
+        <a class="fact is-waiting" href="?status=PENDING">
+            <b>{{ counts.pending }}</b> {% if counts.pending == 1 %}request is{% else %}requests are{% endif %} waiting for approval
+        </a>
+        {% else %}
+        <span class="fact"><i class="bi bi-check2-circle"></i> No requests waiting</span>
+        {% endif %}
+    </div>
+
+    {% if can_add %}
+    <div class="collapse {% if form.errors %}show{% endif %}" id="addWfh">
+        <form method="post" class="add-panel" novalidate>
+            {% csrf_token %}
+            <h2>Add remote work day</h2>
+            <p class="intro">
+                {% if can_approve %}What you add here is approved straight away. There is nothing else to do.{% else %}This will need approval from an HR Manager or HR Executive.{% endif %}
+                Sundays and company holidays inside the dates stay as weekly off or holiday.
+            </p>
+            {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="add-grid">
+                <div>
+                    <label class="w-label" for="{{ form.employee.id_for_label }}">Employee</label>
+                    {{ form.employee }}
+                    <div class="w-help">{{ form.employee.help_text }}</div>
+                    {% for e in form.employee.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label class="w-label" for="{{ form.start_date.id_for_label }}">From</label>
+                    {{ form.start_date }}
+                    {% for e in form.start_date.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label class="w-label" for="{{ form.end_date.id_for_label }}">To</label>
+                    {{ form.end_date }}
+                    {% for e in form.end_date.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="span-2">
+                    <label class="w-label" for="{{ form.reason.id_for_label }}">Reason</label>
+                    {{ form.reason }}
+                    {% for e in form.reason.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <span class="w-label">Full or half day</span>
+                    <div class="w-seg" role="radiogroup" aria-label="Full or half day">
+                        {% for value, label in form.fields.day_type.choices %}
+                        <label>
+                            <input type="radio" name="{{ form.day_type.html_name }}" value="{{ value }}"
+                                   {% if form.day_type.value == value or not form.day_type.value and forloop.first %}checked{% endif %}>
+                            <span>{% if value == "FULL" %}Full day{% else %}Half day{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="w-help">Half day: the other half is worked in office.</div>
+                    {% for e in form.day_type.errors %}<div class="w-error">{{ e }}</div>{% endfor %}
+                    <div class="add-actions mt-3">
+                        <button type="submit" class="w-btn w-btn-primary">{% if can_approve %}Add and approve{% else %}Add request{% endif %}</button>
+                        <button type="button" class="w-btn w-btn-quiet" data-bs-toggle="collapse" data-bs-target="#addWfh">Close</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="board">
+        <nav class="tabs" aria-label="Work from home views">
+            <a href="?" class="{% if tab == 'requests' %}active{% endif %}" {% if tab == 'requests' %}aria-current="page"{% endif %}>
+                Requests{% if counts.pending %}<span class="count">{{ counts.pending }}</span>{% endif %}
+            </a>
+            <a href="?tab=daily" class="{% if tab == 'daily' %}active{% endif %}" {% if tab == 'daily' %}aria-current="page"{% endif %}>Daily punches</a>
+        </nav>
+
+        {% if tab == "requests" %}
+        <form method="get" class="filters" role="search">
+            <input type="search" name="q" value="{{ q }}" class="form-control grow" placeholder="Search by name, employee ID or reason" aria-label="Search">
+            <select name="status" class="form-select" aria-label="Status">
+                <option value="">Every status</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <input type="month" name="month" value="{{ month }}" class="form-control" aria-label="Month">
+            <button type="submit" class="w-btn w-btn-quiet">Show</button>
+            {% if q or status or month %}<a href="?" class="w-btn w-btn-quiet">Clear</a>{% endif %}
+        </form>
+
+        <div class="table-wrap">
+            <table class="w-table">
+                <thead>
+                    <tr><th>Employee</th><th>Dates</th><th>Type</th><th>Reason</th><th>Status</th><th class="text-end"><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                {% for w in wfh_requests %}
+                    <tr>
+                        <td data-label="Employee">
+                            <div class="w-person">{{ w.employee.name }}</div>
+                            <div class="w-sub">{{ w.employee.emp_id }}{% if w.employee.designation %}, {{ w.employee.designation }}{% endif %}</div>
+                        </td>
+                        <td data-label="Dates">
+                            <div class="w-num">{% if w.start_date == w.end_date %}{{ w.start_date|date:"j M Y" }}{% else %}{{ w.start_date|date:"j M" }} to {{ w.end_date|date:"j M Y" }}{% endif %}</div>
+                            <div class="w-sub">{{ w.days }} day{{ w.days|pluralize }}{% if w.status == "APPROVED" and w.start_date <= today and w.end_date >= today %}, includes today{% endif %}</div>
+                        </td>
+                        <td data-label="Type" class="text-nowrap">{% if w.is_full_day %}Full day{% else %}Half day{% endif %}</td>
+                        <td data-label="Reason">
+                            <div class="w-note w-clamp" title="{{ w.reason }}">{{ w.reason }}</div>
+                            {% if w.remarks %}<div class="w-sub mt-1">HR note: {{ w.remarks|truncatechars:60 }}</div>{% endif %}
+                        </td>
+                        <td data-label="Status">
+                            <span class="w-status is-{{ w.status }}">{{ w.get_status_display }}</span>
+                            <div class="w-sub">
+                                {% if w.source == "HR" %}Added by {{ w.reviewed_by|default:"HR" }}{% else %}Requested by employee{% if w.reviewed_by %}, {{ w.get_status_display|lower }} by {{ w.reviewed_by }}{% endif %}{% endif %}
+                            </div>
+                        </td>
+                        <td class="text-end">
+                            {% if can_approve and w.status == "PENDING" %}
+                            <div class="actions">
+                                <form method="post" action="{% url 'app:wfh_approve' w.pk %}">{% csrf_token %}
+                                    <button class="w-btn w-btn-primary w-btn-sm">Approve</button>
+                                </form>
+                                <form method="post" action="{% url 'app:wfh_reject' w.pk %}" data-confirm="Reject the work-from-home request of {{ w.employee.name }}?">{% csrf_token %}
+                                    <button class="w-btn w-btn-danger-text w-btn-sm">Reject</button>
+                                </form>
+                            </div>
+                            {% elif w.status == "PENDING" %}
+                            <span class="no-action">Waiting for approval</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="empty">
+                        <i class="bi bi-house"></i>
+                        {% if q or status or month %}No requests match these filters.{% else %}No work-from-home requests yet.{% if can_add %} Use <strong>Add remote work day</strong> to record one.{% endif %}{% endif %}
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% else %}
+        <form method="get" class="filters" role="search">
+            <input type="hidden" name="tab" value="daily">
+            <select name="employee" class="form-select grow" aria-label="Employee">
+                <option value="">All head office staff</option>
+                {% for e in office_staff %}
+                <option value="{{ e.pk }}" {% if employee_id == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.name }} ({{ e.emp_id }})</option>
+                {% endfor %}
+            </select>
+            <input type="date" name="from" value="{{ date_from|date:'Y-m-d' }}" class="form-control" aria-label="From date">
+            <input type="date" name="to" value="{{ date_to|date:'Y-m-d' }}" class="form-control" aria-label="To date">
+            <button type="submit" class="w-btn w-btn-quiet">Show</button>
+            <a href="{% url 'app:wfh_log_export' %}?{{ export_query }}" class="w-btn w-btn-quiet"><i class="bi bi-file-earmark-spreadsheet"></i> Download Excel</a>
+        </form>
+        <div class="legend" aria-hidden="true">
+            <span><i class="swatch-office"></i>Office hours</span>
+            <span><i class="swatch-work"></i>Worked from home</span>
+            <span><i class="swatch-work-late"></i>Punched in late</span>
+            <span><i class="swatch-split"></i>Half-day split</span>
+        </div>
+
+        <div class="table-wrap">
+            <table class="w-table">
+                <thead>
+                    <tr><th>Day</th><th>Employee</th><th>Punch in and out</th><th class="ribbon-cell">Office day</th><th>Attendance</th><th>Work done</th><th><span class="visually-hidden">Correct</span></th></tr>
+                </thead>
+                <tbody>
+                {% for log in logs %}
+                    <tr>
+                        <td data-label="Day">
+                            <div class="w-num">{{ log.work_date|date:"j M" }}</div>
+                            <div class="w-sub">{{ log.work_date|date:"l" }}</div>
+                        </td>
+                        <td data-label="Employee">
+                            <div class="w-person">{{ log.employee.name }}</div>
+                            <div class="w-sub">{{ log.employee.emp_id }}</div>
+                        </td>
+                        <td data-label="Punch in and out">
+                            <div class="w-num">
+                                {{ log.login_time|time:"H:i" }} to
+                                {% if log.logout_time %}{{ log.logout_time|time:"H:i" }}
+                                {% elif log.work_date == today %}<span class="text-success">working</span>
+                                {% else %}<span class="text-w-brick">no punch out</span>{% endif %}
+                            </div>
+                            <div class="w-sub">{% if log.logout_time %}{{ log.worked_hours_text }}{% endif %}{% if log.login_ip %}{% if log.logout_time %}, {% endif %}IP {{ log.login_ip }}{% endif %}</div>
+                        </td>
+                        <td data-label="Office day" class="ribbon-cell">
+                            {% include "app/partials/wfh_ribbon.html" with r=log.ribbon big=False %}
+                        </td>
+                        <td data-label="Attendance">
+                            {% if log.work_date == today and not log.logout_time %}
+                                <div>Working</div><div class="w-sub">Decided at punch out</div>
+                            {% elif log.attendance %}
+                                <div>{{ log.attendance.get_status_display }}</div>
+                                {% if log.attendance.is_late_mark %}<div class="w-sub text-w-saffron">Late mark</div>{% endif %}
+                                {% if log.attendance.needs_review %}<div class="w-sub text-w-saffron">Needs review in Attendance</div>{% endif %}
+                            {% else %}<span class="w-sub">Not built yet</span>{% endif %}
+                            {% if log.edited_by %}<div class="w-sub">Corrected by {{ log.edited_by }}</div>{% endif %}
+                        </td>
+                        <td data-label="Work done">
+                            {% if log.work_summary %}<div class="w-note w-clamp" title="{{ log.work_summary }}">{{ log.work_summary }}</div>
+                            {% else %}<span class="w-sub">No note</span>{% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if perms.app.change_wfhdaylog or request.user.is_superuser %}
+                            <a href="{% url 'admin:app_wfhdaylog_change' log.pk %}" class="w-btn w-btn-quiet w-btn-sm" title="Correct punch in or punch out">Correct</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="empty">
+                        <i class="bi bi-clock"></i>
+                        No work-from-home punches between {{ date_from|date:"j M" }} and {{ date_to|date:"j M Y" }}.
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

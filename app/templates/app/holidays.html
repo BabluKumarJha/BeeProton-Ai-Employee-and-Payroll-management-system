@@ -1,0 +1,332 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Holiday Calendar{% endblock %}
+{% block page_title %}Holiday Calendar{% endblock %}
+{% block mobile_page_title %}Holidays{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Holiday Calendar</h2>
+            <p class="text-muted mb-0">
+                Keep the company holiday list. Attendance on these dates becomes <strong>Holiday</strong>
+                (or <strong>Worked on Off</strong> if the employee punched in).
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'app:holiday_export' %}?{{ query_string }}" class="btn btn-outline-secondary">
+                <i class="bi bi-download me-1"></i>Export list
+            </a>
+            <a href="{% url 'app:holiday_template' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Import template
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="holiday-stat">
+            <div class="label">Holidays {% if year == "all" %}(all years){% else %}{{ year }}{% endif %}</div>
+            <div class="value">{{ total }}</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="holiday-stat">
+            <div class="label">Paid</div>
+            <div class="value">{{ paid_total }}</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="holiday-stat">
+            <div class="label">All locations</div>
+            <div class="value">{{ common_total }}</div>
+        </div></div>
+        <div class="col-6 col-lg-3"><div class="holiday-stat">
+            <div class="label">Next holiday</div>
+            {% if next_holiday %}
+                <div class="fw-semibold">{{ next_holiday.name }}</div>
+                <div class="small text-muted">{{ next_holiday.holiday_date|date:"D, d M Y" }}
+                    &middot; {% if next_holiday.location %}{{ next_holiday.location.name }}{% else %}All locations{% endif %}</div>
+            {% else %}
+                <div class="text-muted">None scheduled</div>
+            {% endif %}
+        </div></div>
+    </div>
+
+    {% if import_report %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <h3 class="h6 mb-2"><i class="bi bi-clipboard-check me-2"></i>Import report &middot; {{ import_report.file }}</h3>
+                <div class="d-flex gap-2 flex-wrap">
+                    <span class="badge text-bg-success">{{ import_report.created }} added</span>
+                    <span class="badge text-bg-primary">{{ import_report.updated }} updated</span>
+                    <span class="badge text-bg-secondary">{{ import_report.unchanged }} unchanged</span>
+                    <span class="badge {% if import_report.errors %}text-bg-danger{% else %}text-bg-light{% endif %}">{{ import_report.errors|length }} skipped</span>
+                </div>
+            </div>
+            {% if import_report.errors %}
+                <div class="alert alert-warning small mb-2 mt-2">
+                    <strong>Rows skipped - fix these in the file and import again:</strong>
+                    <ul class="mb-0 mt-1">{% for e in import_report.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+                </div>
+            {% endif %}
+            {% if import_report.notes %}
+                <div class="small text-muted">
+                    <ul class="mb-0">{% for n in import_report.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <ul class="nav nav-pills holiday-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if tab == 'list' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-list" type="button" role="tab">
+                <i class="bi bi-list-ul me-1"></i>Holiday List
+            </button>
+        </li>
+        {% if can_add %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if tab == 'add' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-add" type="button" role="tab">
+                <i class="bi bi-plus-circle me-1"></i>Add Holiday
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if tab == 'import' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-import" type="button" role="tab">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i>Import Holiday List
+            </button>
+        </li>
+        {% endif %}
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- ========== LIST ========== -->
+        <div class="tab-pane fade {% if tab == 'list' %}show active{% endif %}" id="tab-list" role="tabpanel">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <form method="get" class="row g-2 align-items-end mb-3">
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small">Year</label>
+                            <select name="year" class="form-select">
+                                {% for y in years %}
+                                    <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
+                                {% endfor %}
+                                <option value="all" {% if year == "all" %}selected{% endif %}>All years</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small">Location</label>
+                            <select name="location" class="form-select">
+                                <option value="">Every holiday</option>
+                                <option value="common" {% if location_param == "common" %}selected{% endif %}>Only "All locations" holidays</option>
+                                {% for loc in locations %}
+                                    <option value="{{ loc.pk }}" {% if location_param == loc.pk|stringformat:"s" %}selected{% endif %}>Applies at {{ loc.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small">Search</label>
+                            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Holiday name">
+                        </div>
+                        <div class="col-12 col-md-3 d-flex gap-2">
+                            <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
+                            <a href="{% url 'app:holiday_list' %}" class="btn btn-outline-secondary">Reset</a>
+                        </div>
+                    </form>
+
+                    {% if months %}
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    {% if can_delete %}<th class="w-32"><input type="checkbox" class="form-check-input" id="checkAll" title="Select all"></th>{% endif %}
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                    <th>Holiday</th>
+                                    <th>Applies to</th>
+                                    <th>Paid</th>
+                                    {% if can_change or can_delete %}<th class="text-end">Actions</th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for month in months %}
+                                <tr class="month-row"><td colspan="7">{{ month.label }} &middot; {{ month.items|length }}</td></tr>
+                                {% for h in month.items %}
+                                <tr class="{% if h.holiday_date == today %}holiday-today{% elif h.holiday_date < today %}holiday-past{% endif %}">
+                                    {% if can_delete %}<td><input type="checkbox" class="form-check-input row-check" name="ids" value="{{ h.pk }}" form="bulkDeleteForm"></td>{% endif %}
+                                    <td class="text-nowrap">{{ h.holiday_date|date:"d-m-Y" }}</td>
+                                    <td>{{ h.holiday_date|date:"l" }}</td>
+                                    <td class="fw-semibold">{{ h.name }}</td>
+                                    <td>
+                                        {% if h.location %}<span class="badge text-bg-light border">{{ h.location.name }}</span>
+                                        {% else %}<span class="badge text-bg-success">All locations</span>{% endif %}
+                                    </td>
+                                    <td>{% if h.is_paid %}<span class="badge text-bg-primary">Paid</span>{% else %}<span class="badge text-bg-secondary">Unpaid</span>{% endif %}</td>
+                                    {% if can_change or can_delete %}
+                                    <td class="text-end text-nowrap">
+                                        {% if can_change %}
+                                            <a href="{% url 'app:holiday_edit' h.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                        {% endif %}
+                                        {% if can_delete %}
+                                            <form method="post" action="{% url 'app:holiday_delete' h.pk %}" class="d-inline"
+                                                  data-confirm="Delete {{ h.name }} on {{ h.holiday_date|date:'d-m-Y' }}?">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="recalculate" value="1">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        {% endif %}
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                                {% endfor %}
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if can_delete %}
+                    <form method="post" action="{% url 'app:holiday_bulk_delete' %}" id="bulkDeleteForm"
+                          class="d-flex flex-wrap align-items-center gap-3 mt-3"
+                          data-bulk-delete-form>
+                        {% csrf_token %}
+                        <input type="hidden" name="back" value="{{ request.get_full_path }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete selected</button>
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="recalculate" value="1" id="bulkRecalc" checked>
+                            <label class="form-check-label small" for="bulkRecalc">Update attendance for those dates</label>
+                        </div>
+                    </form>
+                    {% endif %}
+
+                    {% else %}
+                        <div class="text-center text-muted py-5">
+                            <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                            No holidays found for this filter.
+                            {% if can_add %}<br>Use <strong>Add Holiday</strong> for one date or <strong>Import Holiday List</strong> for the full year.{% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if can_add %}
+        <!-- ========== ADD SINGLE ========== -->
+        <div class="tab-pane fade {% if tab == 'add' %}show active{% endif %}" id="tab-add" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-12 col-lg-7">
+                    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                        <h3 class="h5 mb-3"><i class="bi bi-plus-circle me-2"></i>Add a single holiday</h3>
+                        <form method="post" action="{% url 'app:holiday_add' %}" novalidate>
+                            {% csrf_token %}
+                            {% if add_form.non_field_errors %}<div class="alert alert-danger">{{ add_form.non_field_errors }}</div>{% endif %}
+                            <div class="row g-3">
+                                <div class="col-12 col-md-5">
+                                    <label class="form-label fw-semibold" for="{{ add_form.holiday_date.id_for_label }}">{{ add_form.holiday_date.label }}</label>
+                                    {{ add_form.holiday_date }}
+                                    {% for e in add_form.holiday_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                                </div>
+                                <div class="col-12 col-md-7">
+                                    <label class="form-label fw-semibold" for="{{ add_form.name.id_for_label }}">{{ add_form.name.label }}</label>
+                                    {{ add_form.name }}
+                                    {% for e in add_form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold" for="{{ add_form.locations.id_for_label }}">{{ add_form.locations.label }}</label>
+                                    {{ add_form.locations }}
+                                    <div class="form-text">{{ add_form.locations.help_text }}</div>
+                                    {% for e in add_form.locations.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-check">{{ add_form.is_paid }}
+                                        <label class="form-check-label" for="{{ add_form.is_paid.id_for_label }}">{{ add_form.is_paid.label }}</label></div>
+                                    <div class="form-check">{{ add_form.recalculate }}
+                                        <label class="form-check-label" for="{{ add_form.recalculate.id_for_label }}">{{ add_form.recalculate.label }}</label></div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-4"><i class="bi bi-save me-2"></i>Save holiday</button>
+                        </form>
+                    </div></div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="card border-0 shadow-sm"><div class="card-body p-4 small text-muted">
+                        <h3 class="h6 text-body">How holidays work</h3>
+                        <ul class="mb-0">
+                            <li>An <strong>All locations</strong> holiday applies to every employee.</li>
+                            <li>Pick one or more outlets for a local holiday - one entry is saved per outlet.</li>
+                            <li>Employees who punch in on a holiday get <strong>Worked on Off</strong> credit as per Policy Settings.</li>
+                            <li>Keep "Update attendance" ticked if attendance for that date is already imported.
+                                Days corrected by hand are never changed.</li>
+                        </ul>
+                    </div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== IMPORT ========== -->
+        <div class="tab-pane fade {% if tab == 'import' %}show active{% endif %}" id="tab-import" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-12 col-lg-7">
+                    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                        <h3 class="h5 mb-3"><i class="bi bi-file-earmark-arrow-up me-2"></i>Import holiday list</h3>
+                        {% include "app/partials/sample_files.html" with which="holidays" %}
+                        <form method="post" action="{% url 'app:holiday_import' %}" enctype="multipart/form-data" novalidate>
+                            {% csrf_token %}
+                            {% if import_form.non_field_errors %}<div class="alert alert-danger">{{ import_form.non_field_errors }}</div>{% endif %}
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold" for="{{ import_form.file.id_for_label }}">{{ import_form.file.label }}</label>
+                                {{ import_form.file }}
+                                <div class="form-text">{{ import_form.file.help_text }}</div>
+                                {% for e in import_form.file.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="mb-3 maxw-260">
+                                <label class="form-label fw-semibold" for="{{ import_form.default_year.id_for_label }}">{{ import_form.default_year.label }}</label>
+                                {{ import_form.default_year }}
+                                <div class="form-text">{{ import_form.default_year.help_text }}</div>
+                                {% for e in import_form.default_year.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="form-check">{{ import_form.update_existing }}
+                                <label class="form-check-label" for="{{ import_form.update_existing.id_for_label }}">{{ import_form.update_existing.label }}</label></div>
+                            <div class="form-check">{{ import_form.recalculate }}
+                                <label class="form-check-label" for="{{ import_form.recalculate.id_for_label }}">{{ import_form.recalculate.label }}</label></div>
+                            <div class="d-flex flex-wrap gap-2 mt-4">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-upload me-2"></i>Import holidays</button>
+                                <a href="{% url 'app:holiday_template' %}" class="btn btn-outline-secondary"><i class="bi bi-download me-2"></i>Download template</a>
+                            </div>
+                        </form>
+                    </div></div>
+                </div>
+                <div class="col-12 col-lg-5">
+                    <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                        <h3 class="h6">File format</h3>
+                        <table class="table table-bordered format-table mb-2">
+                            <thead class="table-light"><tr><th>Date</th><th>Holiday Name</th><th>Location</th><th>Paid</th></tr></thead>
+                            <tbody>
+                                <tr><td>26-01-2026</td><td>Republic Day</td><td>All</td><td>Yes</td></tr>
+                                <tr><td>04-03-2026</td><td>Holi</td><td>Branch A, Branch B</td><td>Yes</td></tr>
+                                <tr><td>20-10-2026</td><td>Diwali</td><td></td><td></td></tr>
+                            </tbody>
+                        </table>
+                        <ul class="small text-muted mb-0">
+                            <li><strong>Date</strong> and <strong>Holiday Name</strong> are required. Dates are read day-first (26-01-2026).</li>
+                            <li><strong>Location</strong> blank or "All" = every location. Separate several outlets with commas.
+                                Names must match the Locations list (see the template's second sheet).</li>
+                            <li><strong>Paid</strong> Yes / No - blank means Yes.</li>
+                            <li>A title row above the header and extra columns (e.g. Day) are ignored.</li>
+                            <li>Re-importing the same file is safe - existing dates are updated, not duplicated.</li>
+                        </ul>
+                    </div></div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/holidays.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/holidays.css' %}">
+{% endblock %}

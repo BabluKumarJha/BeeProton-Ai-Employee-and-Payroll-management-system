@@ -1,0 +1,363 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}
+    Attendance
+{% endblock %}
+
+{% block page_title %}
+    Attendance
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="page-heading-row">
+        <div>
+            <h2 class="section-title">
+                Day list
+            </h2>
+
+            <p class="section-subtitle">
+                Every attendance day with in / out, hours, marks and review flags.
+            </p>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'app:attendance_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-grid-3x3-gap"></i>
+                Calendar view
+            </a>
+            <a href="{% url 'app:attendance_import' %}" class="btn btn-primary">
+                <i class="bi bi-cloud-arrow-up"></i>
+                Import punches
+            </a>
+        </div>
+    </div>
+
+    <div class="content-card">
+
+        <form
+            method="get"
+            class="filter-row mb-4"
+        >
+            <input type="hidden" name="view" value="list">
+            <div class="filter-field search-field">
+                <label for="q">
+                    Search
+                </label>
+
+                <div class="search-input-wrap">
+                    <i class="bi bi-search"></i>
+                    <input
+                        type="text"
+                        name="q"
+                        id="q"
+                        class="form-control"
+                        placeholder="Search by name or employee ID"
+                        value="{{ request.GET.q }}"
+                    >
+                </div>
+            </div>
+
+            <div class="filter-field">
+                <label for="employee">
+                    Employee
+                </label>
+
+                <select
+                    name="employee"
+                    id="employee"
+                    class="form-select"
+                >
+                    <option value="">
+                        All employees
+                    </option>
+
+                    {% for employee in employees %}
+                        <option
+                            value="{{ employee.pk }}"
+                            {% if request.GET.employee == employee.pk|stringformat:"s" %}selected{% endif %}
+                        >
+                            {{ employee.emp_id }} - {{ employee.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="status">
+                    Status
+                </label>
+
+                <select
+                    name="status"
+                    id="status"
+                    class="form-select"
+                >
+                    <option value="">
+                        All statuses
+                    </option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                    <option value="MISSING" {% if request.GET.status == "MISSING" %}selected{% endif %}>Missing punch</option>
+                    <option value="LATE" {% if request.GET.status == "LATE" %}selected{% endif %}>Late mark</option>
+                    <option value="EARLY" {% if request.GET.status == "EARLY" %}selected{% endif %}>Early going mark</option>
+                    <option value="REVIEW" {% if request.GET.status == "REVIEW" %}selected{% endif %}>HR to review (short day)</option>
+                    <option value="WFH" {% if request.GET.status == "WFH" %}selected{% endif %}>Work from home</option>
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="from_date">
+                    From date
+                </label>
+
+                <input
+                    type="date"
+                    name="from_date"
+                    id="from_date"
+                    class="form-control"
+                    value="{{ request.GET.from_date }}"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="to_date">
+                    To date
+                </label>
+
+                <input
+                    type="date"
+                    name="to_date"
+                    id="to_date"
+                    class="form-control"
+                    value="{{ request.GET.to_date }}"
+                >
+            </div>
+
+            <div class="filter-actions">
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    <i class="bi bi-funnel me-2"></i>
+                    Filter
+                </button>
+
+                <a
+                    href="{% url 'app:attendance_list' %}?view=list"
+                    class="btn btn-light"
+                >
+                    Reset
+                </a>
+            </div>
+
+            {% if request.GET.q or request.GET.employee or request.GET.status or request.GET.from_date or request.GET.to_date %}
+                <div class="active-filters">
+                    {% if request.GET.q %}
+                        <span class="active-filter-chip"><i class="bi bi-search"></i> "{{ request.GET.q }}"</span>
+                    {% endif %}
+                    {% if request.GET.status %}
+                        <span class="active-filter-chip"><i class="bi bi-flag"></i> Status: {{ request.GET.status }}</span>
+                    {% endif %}
+                    {% if request.GET.from_date %}
+                        <span class="active-filter-chip"><i class="bi bi-calendar3"></i> From {{ request.GET.from_date }}</span>
+                    {% endif %}
+                    {% if request.GET.to_date %}
+                        <span class="active-filter-chip"><i class="bi bi-calendar3"></i> To {{ request.GET.to_date }}</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </form>
+
+        <div class="table-responsive">
+            <table class="table professional-table align-middle">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Employee</th>
+                        <th>Status</th>
+                        <th>In Time</th>
+                        <th>Out Time</th>
+                        <th>Duration</th>
+                        <th>Late</th>
+                        <th>Early</th>
+                        <th>OT</th>
+                        <th>Flags</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for record in attendance_records %}
+                        <tr>
+                            <td>
+                                {{ record.attendance_date|date:"d M Y" }}
+                            </td>
+
+                            <td>
+                                <div class="employee-cell">
+                                    <div class="employee-avatar small">
+                                        {{ record.employee.name|first|upper }}
+                                    </div>
+
+                                    <div>
+                                        <div class="employee-name">
+                                            {{ record.employee.name }}
+                                        </div>
+
+                                        <div class="employee-id">
+                                            {{ record.employee.emp_id }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                {% if record.status == "P" %}
+                                    <span class="status-badge status-present">
+                                        Present
+                                    </span>
+                                {% elif record.status == "A" %}
+                                    <span class="status-badge status-absent">
+                                        Absent
+                                    </span>
+                                {% elif record.status == "WO" %}
+                                    <span class="status-badge status-weekly-off">
+                                        Weekly Off
+                                    </span>
+                                {% elif record.status == "L" %}
+                                    <span class="status-badge status-leave">
+                                        Leave
+                                    </span>
+                                {% elif record.status == "H" %}
+                                    <span class="status-badge status-holiday">
+                                        Holiday
+                                    </span>
+                                {% elif record.status == "HD" %}
+                                    <span class="status-badge status-leave">
+                                        Half Day
+                                    </span>
+                                {% elif record.status == "LOP" %}
+                                    <span class="status-badge status-absent">
+                                        Loss of Pay
+                                    </span>
+                                {% elif record.status == "WOP" %}
+                                    <span class="status-badge status-holiday">
+                                        Worked on Off{% if record.extra_day_credit %} (+{{ record.extra_day_credit }}){% endif %}
+                                    </span>
+                                {% else %}
+                                    <span class="status-badge status-neutral">
+                                        {{ record.get_status_display }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ record.in_time|time:"H:i"|default:"-" }}
+                                {% if record.wfh_in_time %}<div class="small text-success" title="Work from home Punch In (portal)"><i class="bi bi-house-door"></i> {{ record.wfh_in_time|time:"H:i" }}</div>{% endif %}
+                            </td>
+
+                            <td>
+                                {{ record.out_time|time:"H:i"|default:"-" }}
+                                {% if record.wfh_in_time %}<div class="small text-success" title="Work from home Punch Out (portal)"><i class="bi bi-house-door"></i> {{ record.wfh_out_time|time:"H:i"|default:"no punch out" }}</div>{% endif %}
+                            </td>
+
+                            <td>
+                                {{ record.duration_hours|default:"0" }} hrs
+                            </td>
+
+                            <td>
+                                {{ record.late_minutes }} min
+                            </td>
+
+                            <td>
+                                {{ record.early_leave_minutes }} min
+                            </td>
+
+                            <td>
+                                {{ record.overtime_hours|default:"0" }} hrs
+                            </td>
+
+                            <td class="text-nowrap">
+                                {% if record.work_from_home %}<span class="badge text-bg-success" title="Approved work from home">WFH</span>{% endif %}
+                                {% if record.source == "PUNCH" %}<span class="badge text-bg-primary" title="From live biometric punches">Live &middot; {{ record.punch_count }}</span>{% endif %}
+                                {% if record.missing_punch %}<span class="badge text-bg-warning" title="Only one punch">Missing punch</span>{% endif %}
+                                {% if record.is_late_mark %}<span class="badge text-bg-danger" title="Late mark">Late</span>{% endif %}
+                                {% if record.is_early_mark %}<span class="badge text-bg-danger" title="Left early by {{ record.early_leave_minutes }} min">Early</span>{% endif %}
+                                {% if record.needs_review and record.applied_shift|slice:":3" == "WFH" %}<span class="badge text-bg-warning" title="{{ record.applied_shift }}">{{ record.applied_shift }}</span>{% elif record.needs_review %}<span class="badge text-bg-warning" title="Less than a half day ({{ record.in_time|time:'H:i'|default:'-' }} - {{ record.out_time|time:'H:i'|default:'-' }}). Marked Absent - click the pencil to mark Half Day if it was office work.">HR to review</span>{% endif %}
+                                {% if record.manual_override %}<span class="badge text-bg-info" title="{{ record.remarks }}">Edited</span>{% endif %}
+                                {% if can_edit_attendance %}
+                                    <a href="{% url 'app:attendance_edit' record.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-light" title="Correct this day"><i class="bi bi-pencil"></i></a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="10" class="empty-state">
+                                No attendance records found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if is_paginated %}
+            <div class="pagination-bar">
+                <div class="pagination-summary">
+                    Page <strong>{{ page_obj.number }}</strong> of <strong>{{ page_obj.paginator.num_pages }}</strong>
+                    &middot; {{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}
+                </div>
+
+                <ul class="pagination">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="bi bi-chevron-left"></i></span>
+                        </li>
+                    {% endif %}
+
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if num == page_obj.number %}
+                            <li class="page-item active">
+                                <a class="page-link" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ num }}">{{ num }}</a>
+                            </li>
+                        {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ num }}">{{ num }}</a>
+                            </li>
+                        {% elif num == page_obj.number|add:"-3" or num == page_obj.number|add:"3" %}
+                            <li class="page-ellipsis">&hellip;</li>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link"><i class="bi bi-chevron-right"></i></span>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/attendance_list.css' %}">
+{% endblock %}

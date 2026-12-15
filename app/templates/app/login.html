@@ -1,0 +1,15 @@
+{% extends "app/auth_base.html" %}
+
+{% block title %}HR sign in{% endblock %}
+{% block chip %}<i class="bi bi-shield-check"></i> HR &amp; admin panel{% endblock %}
+{% block heading %}Welcome back{% endblock %}
+{% block lead %}Sign in to manage employees, attendance and payroll.{% endblock %}
+
+{% block form %}
+    {% include "app/partials/login_form.html" with field_id="hr" user_label="Username" user_placeholder="Enter your username" %}
+{% endblock %}
+
+{% block switch %}
+    Are you an employee?
+    <a href="{% url 'app:employee_login' %}"><i class="bi bi-person-badge"></i> Employee portal sign in</a>
+{% endblock %}

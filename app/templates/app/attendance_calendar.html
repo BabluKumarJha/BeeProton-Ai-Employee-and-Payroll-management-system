@@ -1,0 +1,172 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Attendance Calendar{% endblock %}
+{% block page_title %}Attendance Calendar{% endblock %}
+{% block mobile_page_title %}Attendance{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'app/css/pages/attendance_calendar.css' %}">{% endblock %}
+
+{% block content %}
+<div class="cal-page">
+
+    {# ---------- Toolbar: month navigation, filters, views ---------- #}
+    <div class="cal-toolbar">
+        <div class="cal-month">
+            <a class="cal-nav" href="?year={{ prev_month.year }}&amp;month={{ prev_month.month }}{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}" aria-label="Previous month"><i class="bi bi-chevron-left"></i></a>
+            <h2>{{ month_start|date:"F" }} <span>{{ month_start|date:"Y" }}</span></h2>
+            <a class="cal-nav" href="?year={{ next_month.year }}&amp;month={{ next_month.month }}{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}" aria-label="Next month"><i class="bi bi-chevron-right"></i></a>
+            {% if not is_current_month %}
+                <a class="btn btn-sm btn-outline-secondary" href="?{{ filter_qs }}">This month</a>
+            {% endif %}
+        </div>
+
+        <form method="get" class="cal-filters">
+            <input type="hidden" name="year" value="{{ month_start.year }}">
+            <input type="hidden" name="month" value="{{ month_start.month }}">
+            <div class="cal-search">
+                <i class="bi bi-search"></i>
+                <input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Name or emp_id">
+            </div>
+            <select name="location" class="form-select" data-autosubmit aria-label="Location">
+                <option value="">All locations</option>
+                {% for loc in locations %}
+                    <option value="{{ loc.pk }}" {% if location_id == loc.pk|stringformat:"d" %}selected{% endif %}>{{ loc.name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-funnel"></i>Filter</button>
+        </form>
+
+        <div class="cal-actions">
+            <div class="cal-switch" role="group" aria-label="View">
+                <span class="active"><i class="bi bi-grid-3x3-gap"></i>Calendar</span>
+                <a href="?view=list"><i class="bi bi-list-ul"></i>Day list</a>
+            </div>
+            {% if can_import %}
+                <a href="{% url 'app:attendance_import' %}" class="btn btn-primary"><i class="bi bi-cloud-arrow-up"></i>Import punches</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ---------- Legend ---------- #}
+    <ul class="cal-legend" aria-label="Legend">
+        {% for code, css, short, label in legend %}
+            <li><span class="cal-chip {{ css }}">{{ short }}</span>{{ label }}</li>
+        {% endfor %}
+        <li><span class="cal-chip st-none"></span>No record</li>
+        <li><span class="cal-dot is-mark"></span>Late / early mark</li>
+        <li><span class="cal-dot is-alert"></span>Missing punch / review</li>
+    </ul>
+
+    {# ---------- Grid ---------- #}
+    <div class="cal-card">
+        {% if rows %}
+        <div class="cal-scroll">
+            <table class="cal-grid">
+                <thead>
+                    <tr>
+                        <th class="cal-person-h" scope="col">Person</th>
+                        {% for day in days %}
+                            <th scope="col" class="cal-day-h{% if day.weekday == 6 %} is-sun{% endif %}{% if day == today %} is-today{% endif %}">
+                                <span>{{ day|date:"D"|slice:":2" }}</span>{{ day.day }}
+                            </th>
+                        {% endfor %}
+                        <th scope="col" class="cal-sum-h" title="Present days (half day = 0.5)">Pres.</th>
+                        <th scope="col" class="cal-sum-h" title="Absent + loss of pay">Abs.</th>
+                        <th scope="col" class="cal-sum-h" title="Paid leave">Leave</th>
+                        <th scope="col" class="cal-sum-h" title="Weekly offs + holidays">Off</th>
+                        <th scope="col" class="cal-sum-h" title="Late / early marks">Marks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <th scope="row" class="cal-person">
+                                <a href="{% url 'app:employee_profile' row.employee.pk %}">
+                                    <span class="cal-avatar">{{ row.employee.name|first|upper }}</span>
+                                    <span class="cal-person-text">
+                                        <strong>{{ row.employee.name }}</strong>
+                                        <small>{{ row.employee.emp_id }}{% if row.employee.location %} &middot; {{ row.employee.location.name }}{% endif %}</small>
+                                    </span>
+                                </a>
+                            </th>
+                            {% for cell in row.cells %}
+                                <td class="cal-td{% if cell.weekend %} is-sun{% endif %}{% if cell.day == today %} is-today{% endif %}">
+                                    {% if cell.rec or cell.punches %}
+                                        <button type="button" class="cal-cell {{ cell.css }}"
+                                                data-cal-cell
+                                                data-person="{{ row.employee.name }} ({{ row.employee.emp_id }})"
+                                                data-day="{{ cell.day|date:'l, d M Y' }}"
+                                                data-label="{{ cell.label|default:'Punches received - not processed yet' }}"
+                                                data-in="{{ cell.in_time }}" data-out="{{ cell.out_time }}"
+                                                data-hours="{{ cell.hours }}" data-flags="{{ cell.flags }}"
+                                                data-punches="{{ cell.punches }}" data-remarks="{{ cell.remarks }}"
+                                                data-edit="{{ cell.edit_url }}"
+                                                aria-label="{{ row.employee.name }}, {{ cell.day|date:'d M' }}: {{ cell.label|default:'punches' }}">
+                                            {{ cell.text }}
+                                            {% if cell.alert %}<span class="cal-dot is-alert"></span>{% elif cell.mark %}<span class="cal-dot is-mark"></span>{% endif %}
+                                        </button>
+                                    {% else %}
+                                        <span class="cal-cell {{ cell.css }}"></span>
+                                    {% endif %}
+                                </td>
+                            {% endfor %}
+                            <td class="cal-sum">{{ row.present|floatformat:"-1" }}</td>
+                            <td class="cal-sum{% if row.absent %} is-bad{% endif %}">{{ row.absent }}</td>
+                            <td class="cal-sum">{{ row.leave }}</td>
+                            <td class="cal-sum">{{ row.off }}</td>
+                            <td class="cal-sum{% if row.marks %} is-warn{% endif %}">{{ row.marks }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div class="cal-empty">
+                <i class="bi bi-calendar2-x"></i>
+                <p>No people match this month and filter.</p>
+            </div>
+        {% endif %}
+
+        {% if is_paginated %}
+            <nav class="cal-pages" aria-label="People pages">
+                {% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?year={{ month_start.year }}&amp;month={{ month_start.month }}&amp;page={{ page_obj.previous_page_number }}{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}"><i class="bi bi-chevron-left"></i>Previous</a>{% endif %}
+                <span>People {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</span>
+                {% if page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?year={{ month_start.year }}&amp;month={{ month_start.month }}&amp;page={{ page_obj.next_page_number }}{% if filter_qs %}&amp;{{ filter_qs }}{% endif %}">Next<i class="bi bi-chevron-right"></i></a>{% endif %}
+            </nav>
+        {% endif %}
+    </div>
+</div>
+
+{# ---------- Day details pop-up (filled by attendance_calendar.js) ---------- #}
+<div class="modal fade" id="calDayModal" tabindex="-1" aria-labelledby="calDayTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content cal-modal">
+            <div class="modal-header">
+                <div>
+                    <small class="cal-modal-day" data-fill="day"></small>
+                    <h2 class="modal-title" id="calDayTitle" data-fill="person"></h2>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="cal-modal-status"><span class="cal-chip" data-fill-class></span><strong data-fill="label"></strong></p>
+                <dl class="cal-modal-facts">
+                    <div><dt>In</dt><dd data-fill="in">&ndash;</dd></div>
+                    <div><dt>Out</dt><dd data-fill="out">&ndash;</dd></div>
+                    <div><dt>Hours</dt><dd data-fill="hours">&ndash;</dd></div>
+                </dl>
+                <div class="cal-modal-row" data-row="punches"><span>Punches</span><p data-fill="punches"></p></div>
+                <div class="cal-modal-row" data-row="flags"><span>Notes</span><p data-fill="flags"></p></div>
+                <div class="cal-modal-row" data-row="remarks"><span>Remarks</span><p data-fill="remarks"></p></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <a class="btn btn-primary" data-fill-href="edit" href="#"><i class="bi bi-pencil-square"></i>Correct this day</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'app/js/pages/attendance_calendar.js' %}" defer></script>{% endblock %}

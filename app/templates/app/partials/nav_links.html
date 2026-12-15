@@ -1,0 +1,60 @@
+{% with url_name=request.resolver_match.url_name %}
+{% if is_hr_user %}
+    <a href="{% url 'app:home' %}" class="sidebar-link {% if url_name == 'home' or url_name == 'dashboard' %}active{% endif %}">
+        <i class="bi bi-speedometer2"></i><span>Overview</span>
+    </a>
+    <a href="{% url 'app:employee_list' %}" class="sidebar-link {% if url_name == 'employee_list' or url_name == 'employee_profile' or url_name == 'employee_create' or url_name == 'employee_edit' %}active{% endif %}">
+        <i class="bi bi-people"></i><span>People</span>
+    </a>
+    <a href="{% url 'app:employee_filters' %}" class="sidebar-link {% if url_name == 'employee_filters' %}active{% endif %}">
+        <i class="bi bi-funnel"></i><span>People Finder</span>
+    </a>
+    <a href="{% url 'app:attendance_list' %}" class="sidebar-link {% if url_name == 'attendance_list' or url_name == 'attendance_import' or url_name == 'attendance_edit' %}active{% endif %}">
+        <i class="bi bi-calendar-check"></i><span>Attendance Calendar</span>
+    </a>
+    <a href="{% url 'app:leave_list' %}" class="sidebar-link {% if url_name == 'leave_list' %}active{% endif %}">
+        <i class="bi bi-calendar-x"></i><span>Time Off</span>
+    </a>
+    <a href="{% url 'app:wfh_list' %}" class="sidebar-link {% if url_name == 'wfh_list' %}active{% endif %}">
+        <i class="bi bi-house-door"></i><span>Remote Work</span>
+    </a>
+    {% if can_view_recruitment %}
+    <a href="{% url 'app:recruitment_list' %}" class="sidebar-link {% if url_name == 'recruitment_list' or url_name == 'candidate_detail' or url_name == 'candidate_add' or 'opening' in url_name or url_name == 'candidate_edit' or url_name == 'agency_list' or url_name == 'agency_edit' %}active{% endif %}">
+        <i class="bi bi-person-plus"></i><span>Hiring</span>
+    </a>
+    {% endif %}
+    {% if can_view_payroll %}
+    <a href="{% url 'app:payroll' %}" class="sidebar-link {% if url_name == 'payroll' or url_name == 'payroll_list' %}active{% endif %}">
+        <i class="bi bi-cash-coin"></i><span>Payroll Run</span>
+    </a>
+    <a href="{% url 'app:advance_list' %}" class="sidebar-link {% if url_name == 'advance_list' %}active{% endif %}">
+        <i class="bi bi-wallet2"></i><span>Salary Advances</span>
+    </a>
+    <a href="{% url 'app:bonus_forecast' %}" class="sidebar-link {% if url_name == 'bonus_forecast' %}active{% endif %}">
+        <i class="bi bi-gift"></i><span>Bonus Planner</span>
+    </a>
+    {% endif %}
+    <a href="{% url 'app:holiday_list' %}" class="sidebar-link {% if url_name == 'holiday_list' or url_name == 'holiday_edit' %}active{% endif %}">
+        <i class="bi bi-calendar-event"></i><span>Holiday Calendar</span>
+    </a>
+    <a href="{% url 'app:biometric' %}" class="sidebar-link {% if url_name == 'biometric' %}active{% endif %}">
+        <i class="bi bi-fingerprint"></i><span>Devices &amp; Punches</span>
+    </a>
+    <a href="{% url 'app:hr_rules' %}" class="sidebar-link {% if url_name == 'hr_rules' %}active{% endif %}">
+        <i class="bi bi-sliders"></i><span>Policy Settings</span>
+    </a>
+    {% if request.user.is_superuser and not employee_login_profile %}
+    <a href="{% url 'admin:app_auditlog_changelist' %}" class="sidebar-link">
+        <i class="bi bi-clock-history"></i><span>Audit Trail</span>
+    </a>
+    <a href="{% url 'admin:app_databackup_changelist' %}" class="sidebar-link">
+        <i class="bi bi-database-down"></i><span>Data Backup</span>
+    </a>
+    {% endif %}
+{% endif %}
+{% if employee_login_profile %}
+    <a href="{% url 'app:employee_self_dashboard' %}" class="sidebar-link {% if url_name == 'employee_self_dashboard' %}active{% endif %}">
+        <i class="bi bi-person-badge"></i><span>My Desk</span>
+    </a>
+{% endif %}
+{% endwith %}

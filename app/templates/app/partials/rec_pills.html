@@ -1,0 +1,11 @@
+{# Segmented Pending / Selected / Rejected (or Immediate / Notice) toggle for a RadioSelect field. #}
+<div class="rec-pills" role="radiogroup" aria-label="{{ field.label }}" data-field="{{ field.html_name }}">
+    {% for radio in field %}
+        {{ radio.tag }}
+        <label class="rec-pill rec-pill-{{ radio.data.value|lower }}" for="{{ radio.id_for_label }}">
+            {% if radio.data.value == "SELECTED" %}<i class="bi bi-check-lg"></i>{% elif radio.data.value == "REJECTED" %}<i class="bi bi-x-lg"></i>{% elif radio.data.value == "PENDING" %}<i class="bi bi-hourglass-split"></i>{% elif radio.data.value == "IMMEDIATE" %}<i class="bi bi-lightning-charge"></i>{% elif radio.data.value == "NOTICE" %}<i class="bi bi-calendar2-week"></i>{% endif %}
+            {{ radio.choice_label }}
+        </label>
+    {% endfor %}
+</div>
+{% for e in field.errors %}<div class="rec-error"><i class="bi bi-exclamation-circle"></i>{{ e }}</div>{% endfor %}

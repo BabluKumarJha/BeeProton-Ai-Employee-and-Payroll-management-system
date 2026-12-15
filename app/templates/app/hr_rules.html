@@ -1,0 +1,256 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Policy Settings{% endblock %}
+{% block page_title %}Policy Settings{% endblock %}
+{% block mobile_page_title %}Policy Settings{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/hr_rules.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid hr-rules" data-active-tab="{{ active_tab }}" data-form-tabs="{% for t in tabs %}{% if t.in_form %}{{ t.key }},{% endif %}{% endfor %}">
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+        <div>
+            <h2 class="mb-1">Policy Settings</h2>
+            <p class="text-muted mb-0">
+                Attendance, salary, bonus and statutory rules for the whole company.
+                Last changed {{ policy.updated_at|date:"d M Y, H:i" }}.
+            </p>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            {% if not can_edit %}<span class="badge text-bg-light border"><i class="bi bi-eye me-1"></i>View only</span>{% endif %}
+            <a href="{% url 'app:holiday_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-calendar-event me-2"></i>Holiday Calendar
+            </a>
+        </div>
+    </div>
+
+    {% if form.errors or location_formset.total_error_count %}
+        <div class="alert alert-danger py-2">
+            <i class="bi bi-x-circle me-1"></i>
+            Not saved - please fix the fields marked in red
+            ({% for t in tabs %}{% if t.has_errors %}<a href="?tab={{ t.key }}" data-tab-link="{{ t.key }}">{{ t.label }}</a>{% if not forloop.last %} {% endif %}{% endif %}{% endfor %}).
+            {% if form.non_field_errors %}<div>{{ form.non_field_errors }}</div>{% endif %}
+        </div>
+    {% endif %}
+
+    {% if untyped_locations or shops_without_timing %}
+        <div class="alert alert-warning py-2 d-flex gap-2">
+            <i class="bi bi-exclamation-triangle mt-1"></i>
+            <div class="small">
+                {% if untyped_locations %}
+                    <div><strong>No type set:</strong>
+                        {% for loc in untyped_locations %}{{ loc.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        - their staff follow the general rules.</div>
+                {% endif %}
+                {% if shops_without_timing %}
+                    <div><strong>No opening / closing time:</strong>
+                        {% for loc in shops_without_timing %}{{ loc.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        - their shifts and late marks are incomplete.</div>
+                {% endif %}
+                <a href="?tab=locations" data-tab-link="locations">Fix in Locations &amp; timings &rarr;</a>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="row g-4">
+        {# ---------------- Left: tab buttons ---------------- #}
+        <div class="col-lg-3">
+            <nav class="rules-nav" aria-label="HR rule sections">
+                <div class="rules-nav-title">Rules</div>
+                {% for t in tabs %}
+                    {% if t.key == "shift-rules" %}<div class="rules-nav-title mt-2">Shifts &amp; tools</div>{% endif %}
+                    <button type="button" class="rules-tab {% if t.key == active_tab %}active{% endif %}"
+                            data-tab="{{ t.key }}" aria-controls="pane-{{ t.key }}">
+                        <i class="bi {{ t.icon }}"></i><span>{{ t.label }}</span>
+                        {% if t.has_errors %}<span class="err-dot" title="Has errors"></span>{% endif %}
+                    </button>
+                {% endfor %}
+            </nav>
+        </div>
+
+        {# ---------------- Right: one section at a time ---------------- #}
+        <div class="col-lg-9">
+            <form method="post" id="rulesForm" novalidate>
+                {% csrf_token %}
+                {{ location_formset.management_form }}
+                <input type="hidden" name="tab" id="activeTabInput" value="{{ active_tab }}">
+
+                {% for t in tabs %}{% if t.in_form %}
+                <section class="rules-pane" id="pane-{{ t.key }}" data-pane="{{ t.key }}" {% if t.key != active_tab %}hidden{% endif %}>
+                    <div class="pane-head">
+                        <h3><i class="bi {{ t.icon }} me-2"></i>{{ t.label }}</h3>
+                        <p>{{ t.intro }}</p>
+                    </div>
+                    {% if t.note %}<div class="pane-note"><i class="bi bi-info-circle"></i><div>{{ t.note }}</div></div>{% endif %}
+
+                    {% if t.key == "locations" %}
+                        <div class="rule-card">
+                            <div class="rule-card-title">Locations &amp; shop timings</div>
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-2">
+                                    <thead><tr><th>Location</th><th class="minw-165">Type</th>
+                                        <th>Opening / start</th><th>Closing / end</th><th>Shift rules used</th></tr></thead>
+                                    <tbody>
+                                    {% for lf in location_formset %}
+                                        {% with lt=lf.instance.location_type %}
+                                        <tr>
+                                            <td class="text-nowrap">{{ lf.id }}<strong>{{ lf.instance.name }}</strong>
+                                                <div class="rule-help m-0">{% with n=lf.instance.employees.count %}{{ n }} staff{% endwith %}</div>
+                                                {% for e in lf.errors.values %}<div class="text-danger small">{{ e }}</div>{% endfor %}</td>
+                                            <td>{{ lf.location_type }}</td>
+                                            {% if lt == "OUTLET" %}
+                                                <td>{{ lf.opening_time }}</td>
+                                                <td>{{ lf.closing_time }}</td>
+                                                <td class="small text-nowrap">
+                                                    {% for rule in lf.instance.outlet_shift_rules.all %}
+                                                        <div>{% if request.user.is_superuser or perms.app.change_shiftrule %}<a href="{% url 'admin:app_shiftrule_change' rule.pk %}">{{ rule.name }}</a>{% else %}{{ rule.name }}{% endif %}{% if not rule.is_active %} <span class="text-danger">(inactive)</span>{% endif %}</div>
+                                                    {% empty %}<span class="text-muted">made automatically on save</span>{% endfor %}
+                                                </td>
+                                            {% elif lt == "HO" %}
+                                                <td>{{ lf.opening_time }}<div class="rule-help">office start</div></td>
+                                                <td>{{ lf.closing_time }}<div class="rule-help">office end</div></td>
+                                                <td class="text-muted small">office time</td>
+                                            {% elif lt == "FACTORY" %}
+                                                <td colspan="3" class="text-muted small">24 hours - no fixed shift</td>
+                                            {% else %}
+                                                <td colspan="3" class="text-muted small">Choose a type and save, then set timings</td>
+                                            {% endif %}
+                                        </tr>
+                                        {% endwith %}
+                                    {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <details class="how">
+                                <summary>How outlet shifts work</summary>
+                                <p>
+                                    Each outlet gets three Shift rules automatically:
+                                    <em>Opening</em> = opening time + {{ policy.ops_shift_hours|floatformat:"-2" }} h,
+                                    <em>Middle</em> = {{ policy.ops_middle_shift_start|time:"H:i" }}-{{ policy.ops_middle_shift_end|time:"H:i" }}
+                                    (Branch &amp; plant tab),
+                                    <em>Closing</em> = closing time - {{ policy.ops_shift_hours|floatformat:"-2" }} h to closing time.
+                                    Rules are shared by outlets with the same times. Change an outlet's opening / closing time here
+                                    and it moves to the matching rule. Edit a rule's time or grace in the Shift rules tab
+                                    (all its outlets change). An employee's shift for the day is the one whose start is nearest to
+                                    their IN punch.
+                                </p>
+                                <p>
+                                    <strong>Plant</strong> works 24 hours: no fixed shift; IN today and OUT tomorrow = one working day.
+                                    <strong>Main office</strong>: office start and end time here; grace and weekly off in the Main office tab.
+                                </p>
+                            </details>
+                        </div>
+                    {% else %}
+                        {% for sec in t.sections %}
+                            <div class="rule-card">
+                                <div class="rule-card-title">{{ sec.title }}</div>
+                                <div class="row g-3">
+                                    {% for row in sec.rows %}{% include "app/partials/rule_field.html" %}{% endfor %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                </section>
+                {% endif %}{% endfor %}
+
+                {% if can_edit %}
+                    <div class="save-bar" id="saveBar">
+                        <span class="text-muted small d-none d-sm-inline" id="saveHint">
+                            <span class="dirty d-none" id="dirtyFlag"><i class="bi bi-circle-fill me-1 fs-dot"></i>Unsaved changes</span>
+                            <span id="cleanFlag">All tabs are saved together. New imports use the rules at once.</span>
+                        </span>
+                        <button type="submit" class="btn btn-primary text-nowrap ms-auto"><i class="bi bi-save me-2"></i>Save Policy Settings</button>
+                    </div>
+                {% endif %}
+            </form>
+
+            {% if can_edit %}
+                <form method="post" action="{% url 'app:hr_rules_reset' %}" class="rules-reset"
+                      data-confirm="Restore every rule to the neutral defaults (8 h office / branch day, 9 h plant day, 10 min grace, 3 marks = half day, no fine)? Organisation name and e-mail settings are kept.">
+                    {% csrf_token %}
+                    <div>
+                        <strong><i class="bi bi-arrow-counterclockwise"></i> Restore default rules</strong>
+                        <span>Start again from neutral values. Every organisation sets its own hours, grace and penalties.</span>
+                    </div>
+                    <button type="submit" class="btn btn-outline-secondary">Restore defaults</button>
+                </form>
+            {% endif %}
+
+            {# Shift rules (read only) #}
+            <section class="rules-pane" id="pane-shift-rules" data-pane="shift-rules" {% if active_tab != "shift-rules" %}hidden{% endif %}>
+                <div class="pane-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+                    <div>
+                        <h3><i class="bi bi-clock-history me-2"></i>Shift rules</h3>
+                        <p>Late marks are measured from the shift start + grace minutes.</p>
+                    </div>
+                    {% if request.user.is_superuser or perms.app.change_shiftrule %}
+                        <a href="{% url 'admin:app_shiftrule_changelist' %}" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-pencil me-1"></i>Edit shift rules
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="pane-note"><i class="bi bi-info-circle"></i>
+                    <div>Tick <strong>Flexible</strong> on a shift (Edit shift rules) when staff only need to complete the required hours inside a time window.</div>
+                </div>
+                <div class="rule-card p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th class="ps-3">Name</th><th>Timing</th><th>Hours</th><th>Grace</th><th class="text-nowrap">Weekly off</th><th>OT</th><th>Outlets</th><th class="text-end pe-3">Staff</th></tr></thead>
+                            <tbody>
+                            {% for rule in shift_rules %}
+                                <tr>
+                                    <td class="ps-3 text-nowrap"><strong>{{ rule.name }}</strong>
+                                        <div class="rule-help m-0">{{ rule.code }}{% if rule.is_flexible %} &middot; flexible{% endif %}{% if not rule.is_active %} &middot; <span class="text-danger">inactive</span>{% endif %}</div></td>
+                                    <td class="text-nowrap">{{ rule.shift_start|time:"H:i" }} - {{ rule.shift_end|time:"H:i" }}</td>
+                                    <td>{{ rule.required_hours }}</td>
+                                    <td class="text-nowrap">{{ rule.concession_minutes }} min</td>
+                                    <td>{% if rule.weekly_off_is_fixed %}{{ rule.weekly_off_name }}{% else %}Rotational{% endif %}</td>
+                                    <td class="small">{{ rule.get_overtime_type_display }}</td>
+                                    <td class="small">{{ rule.outlet_names|default:"-" }}</td>
+                                    <td class="text-end pe-3">{{ rule.employees.count }}</td>
+                                </tr>
+                            {% empty %}
+                                <tr><td colspan="8" class="text-muted text-center py-4">No shift rules yet.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            {# Apply rules to attendance #}
+            {% if can_edit %}
+            <section class="rules-pane" id="pane-apply" data-pane="apply" {% if active_tab != "apply" %}hidden{% endif %}>
+                <div class="pane-head">
+                    <h3><i class="bi bi-arrow-repeat me-2"></i>Apply rules to existing attendance</h3>
+                    <p>Recalculate days that were imported before a rule changed.</p>
+                </div>
+                <div class="pane-note"><i class="bi bi-info-circle"></i>
+                    <div>Use this after changing a rule, a shift, a holiday or approving a leave.
+                        Days corrected by hand are never changed. Re-generate payroll afterwards.</div>
+                </div>
+                <div class="rule-card">
+                    <div class="rule-card-title">Period</div>
+                    <form method="post" action="{% url 'app:hr_rules_apply' %}" class="row g-3 align-items-end"
+                          data-confirm="Recalculate attendance for this period?">
+                        {% csrf_token %}
+                        <div class="col-sm-6 col-md-4"><label class="rule-label" for="applyFrom">From</label><input type="date" id="applyFrom" name="from_date" class="form-control"></div>
+                        <div class="col-sm-6 col-md-4"><label class="rule-label" for="applyTo">To</label><input type="date" id="applyTo" name="to_date" class="form-control"></div>
+                        <div class="col-md-4"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-arrow-repeat me-2"></i>Apply rules</button></div>
+                        <div class="col-12"><span class="rule-help m-0">Leave both empty to recalculate all imported days.</span></div>
+                    </form>
+                </div>
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/hr_rules.js' %}" defer></script>
+{% endblock %}

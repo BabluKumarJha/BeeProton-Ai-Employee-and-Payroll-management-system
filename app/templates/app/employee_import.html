@@ -1,0 +1,240 @@
+{% extends "app/base.html" %}
+
+{% block title %}
+    Import Employees
+{% endblock %}
+
+{% block page_title %}
+    Import Employees
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+
+    <div class="page-heading-row">
+        <div>
+            <h2 class="section-title">
+                Import Employees
+            </h2>
+
+            <p class="section-subtitle">
+                Bulk upload employees from Excel file.
+            </p>
+        </div>
+
+        <a
+            href="{% url 'app:employee_list' %}"
+            class="btn btn-light"
+        >
+            <i class="bi bi-people-fill me-2"></i>
+            View Employees
+        </a>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-12 col-xl-5">
+            <div class="content-card">
+
+                <div class="card-header-row">
+                    <div>
+                        <h3 class="card-title">
+                            Upload Employee File
+                        </h3>
+
+                        <p class="card-subtitle">
+                            Supported formats: XLS, XLSX
+                        </p>
+                    </div>
+
+                    <div class="upload-icon">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                    </div>
+                </div>
+
+                <form
+                    method="post"
+                    enctype="multipart/form-data"
+                    id="employeeUploadForm"
+                >
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="upload-dropzone" id="uploadDropzone">
+                        {{ form.file }}
+
+                        <div class="dropzone-icon">
+                            <i class="bi bi-file-earmark-spreadsheet"></i>
+                        </div>
+
+                        <h4>
+                            Drag and drop your file
+                        </h4>
+
+                        <p>
+                            or click to browse from your computer
+                        </p>
+
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary"
+                            id="browseFileButton"
+                        >
+                            Choose File
+                        </button>
+
+                        <div
+                            class="selected-file mt-3"
+                            id="selectedFile"
+                        ></div>
+                    </div>
+
+                    {% if form.file.errors %}
+                        <div class="text-danger small mt-2">
+                            {{ form.file.errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="upload-notes mt-4">
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill text-success"></i>
+                            Required columns: emp_id, name, joining_date, designation
+                        </div>
+
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill text-success"></i>
+                            Optional: mobile_number, ctc_pm, location, shift_rule, date_of_birth, emergency_contact_number, addresses, yearly_bonus, is_active
+                        </div>
+
+                        <div class="upload-note">
+                            <i class="bi bi-check-circle-fill text-success"></i>
+                            File will be automatically deleted after processing
+                        </div>
+
+                        <div class="upload-note">
+                            <i class="bi bi-exclamation-circle-fill text-warning"></i>
+                            An emp_id that already exists is skipped (edit that person instead)
+                        </div>
+                    </div>
+
+                    {% include "app/partials/sample_files.html" with which="employees" %}
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary w-100 mt-4"
+                        id="uploadSubmitButton"
+                    >
+                        <i class="bi bi-upload me-2"></i>
+                        Upload and Process
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="col-12 col-xl-7">
+            <div class="content-card">
+
+                <div class="card-header-row">
+                    <div>
+                        <h3 class="card-title">
+                            Import History
+                        </h3>
+
+                        <p class="card-subtitle">
+                            Recent employee uploads
+                        </p>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table professional-table align-middle">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Records</th>
+                                <th>Status</th>
+                                <th>Uploaded</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for item in imports %}
+                                <tr>
+                                    <td>
+                                        <div class="file-cell">
+                                            <div class="file-icon">
+                                                <i class="bi bi-file-earmark-spreadsheet"></i>
+                                            </div>
+
+                                            <div>
+                                                <div class="file-name">
+                                                    {{ item.original_filename|default:"-" }}
+                                                </div>
+
+                                                <div class="file-size">
+                                                    {% if item.file_exists %}
+                                                        {{ item.file_size|filesizeformat }}
+                                                    {% else %}
+                                                        <span class="text-muted">
+                                                            (processed)
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        {{ item.imported_rows|default:"0" }} / {{ item.total_rows|default:"0" }}
+                                    </td>
+
+                                    <td>
+                                        {% if item.status == "COMPLETED" %}
+                                            <span class="status-badge status-present">
+                                                Completed
+                                            </span>
+                                        {% elif item.status == "FAILED" %}
+                                            <span class="status-badge status-absent">
+                                                Failed
+                                            </span>
+                                        {% elif item.status == "PROCESSING" %}
+                                            <span class="status-badge status-pending">
+                                                Processing
+                                            </span>
+                                        {% else %}
+                                            <span class="status-badge status-neutral">
+                                                {{ item.status|default:"-" }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        {% if item.uploaded_at %}
+                                            {{ item.uploaded_at|date:"d M Y H:i" }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="empty-state">
+                                        No import history available.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

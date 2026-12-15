@@ -1,0 +1,280 @@
+{% extends "app/base.html" %}
+{% load static %}
+{% load hrm_format %}
+
+{% block title %}People Finder{% endblock %}
+{% block page_title %}People Finder{% endblock %}
+{% block mobile_page_title %}People Finder{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page rec-wide">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="rec-title">People Finder</h2>
+            <p class="rec-sub">Combine filters to find exactly the people you need, then open a profile or export the list.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 rec-head-actions">
+            <a href="{% url 'app:employee_list' %}" class="btn rec-btn-light"><i class="bi bi-people me-1"></i>All employees</a>
+            <a href="{% url 'app:employee_filters_export' %}?{{ querystring }}" class="btn rec-btn-primary"><i class="bi bi-download me-1"></i>Export {{ summary.total }}</a>
+        </div>
+    </div>
+
+    <!-- Summary (click to filter) -->
+    <div class="rec-stats">
+        <a class="rec-stat {% if not f.status and not f.roll %}on{% endif %}" href="{{ stat_links.all }}">
+            <div class="label">Matching</div>
+            <div class="value">{{ summary.total }}</div>
+        </a>
+        <a class="rec-stat {% if f.status == 'active' %}on{% endif %}" href="{{ stat_links.active }}">
+            <div class="label">Active</div>
+            <div class="value text-rec-green">{{ summary.active }}</div>
+        </a>
+        <a class="rec-stat {% if f.status == 'inactive' %}on{% endif %}" href="{{ stat_links.inactive }}">
+            <div class="label">Inactive / left</div>
+            <div class="value text-rec-soft">{{ summary.inactive }}</div>
+        </a>
+        <a class="rec-stat {% if f.roll == 'ON_ROLL' %}on{% endif %}" href="{{ stat_links.on_roll }}">
+            <div class="label">Payroll staff</div>
+            <div class="value text-accent-strong">{{ summary.on_roll }}</div>
+        </a>
+        <a class="rec-stat {% if f.roll == 'OFF_ROLL' %}on{% endif %}" href="{{ stat_links.off_roll }}">
+            <div class="label">Contract staff</div>
+            <div class="value text-rec-amber">{{ summary.off_roll }}</div>
+        </a>
+    </div>
+
+    <!-- Filters -->
+    <div class="card border-0 shadow-sm mb-4 rec-list-card">
+        <div class="card-body p-4">
+            <form method="get" id="efForm">
+                <input type="hidden" name="sort" value="{{ sort }}">
+                {% if f.loc_type %}<input type="hidden" name="loc_type" value="{{ f.loc_type }}">{% endif %}
+
+                <div class="row g-3 align-items-center mb-3">
+                    <div class="col-12 col-lg">
+                        <div class="input-group rec-group ef-search">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" name="q" value="{{ f.q }}" class="form-control" placeholder="Search by name, employee ID or mobile">
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-auto">
+                        <div class="ef-seg" role="tablist" aria-label="Location type">
+                            {% for value, label, url in loc_type_links %}
+                                <a href="{{ url }}" class="{% if f.loc_type == value %}on{% endif %}">
+                                    {% if value == "HO" %}<i class="bi bi-building"></i>{% elif value == "OUTLET" %}<i class="bi bi-shop"></i>{% elif value == "FACTORY" %}<i class="bi bi-gear-wide-connected"></i>{% else %}<i class="bi bi-grid"></i>{% endif %}{{ label }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn rec-btn-light w-100 justify-content-between align-items-center rec-filter-toggle mb-3" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#efMore" aria-expanded="{% if active_filters %}true{% else %}false{% endif %}">
+                    <span><i class="bi bi-sliders me-2"></i>More filters{% if active_filters %} <span class="badge rounded-pill bg-rec-green">{{ active_filters }}</span>{% endif %}</span>
+                    <i class="bi bi-chevron-down"></i>
+                </button>
+
+                <div class="collapse d-lg-block {% if active_filters %}show{% endif %}" id="efMore">
+                    <div class="row g-3">
+                        <div class="col-12 col-lg-6">
+                            <div class="ef-group-title">Work</div>
+                            <div class="row g-3">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Location</label>
+                                    <select name="location" class="form-select">
+                                        <option value="">All locations</option>
+                                        {% for loc in locations %}<option value="{{ loc.pk }}" {% if f.location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Designation</label>
+                                    <select name="designation" class="form-select">
+                                        <option value="">All designations</option>
+                                        {% for d in designation_choices %}<option value="{{ d }}" {% if f.designation == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Shift</label>
+                                    <select name="shift" class="form-select">
+                                        <option value="">All shifts</option>
+                                        {% for s in shifts %}<option value="{{ s.pk }}" {% if f.shift == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Roll</label>
+                                    <select name="roll" class="form-select">
+                                        <option value="">All staff types</option>
+                                        <option value="ON_ROLL" {% if f.roll == "ON_ROLL" %}selected{% endif %}>Payroll staff</option>
+                                        <option value="OFF_ROLL" {% if f.roll == "OFF_ROLL" %}selected{% endif %}>Contract staff</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-6">
+                            <div class="ef-group-title">Status &amp; joining</div>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label">Status</label>
+                                    <select name="status" class="form-select">
+                                        <option value="">Active &amp; inactive</option>
+                                        <option value="active" {% if f.status == "active" %}selected{% endif %}>Active only</option>
+                                        <option value="inactive" {% if f.status == "inactive" %}selected{% endif %}>Inactive / left only</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Joined from</label>
+                                    <input type="date" name="joined_from" value="{{ f.joined_from }}" class="form-control">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Joined to</label>
+                                    <input type="date" name="joined_to" value="{{ f.joined_to }}" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 pt-3 border-top-rec">
+                        <div class="ef-chips">
+                            {% if chips %}
+                                {% for c in chips %}<span class="ef-chip">{{ c.label }}<a href="{{ c.url }}" title="Remove"><i class="bi bi-x"></i></a></span>{% endfor %}
+                                <a href="{{ clear_url }}" class="ef-clear ms-1">Clear all</a>
+                            {% else %}
+                                <span class="small text-muted"><i class="bi bi-info-circle me-1"></i>No filters applied - showing everyone.</span>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a href="{{ clear_url }}" class="btn rec-btn-light d-flex align-items-center h-44">Reset</a>
+                            <button type="submit" class="btn rec-btn-primary px-4 h-44"><i class="bi bi-funnel me-1"></i>Apply filters</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div class="card border-0 shadow-sm rec-list-card overflow-hidden">
+        <div class="ef-results-head">
+            <h3>{{ total_count }} employee{{ total_count|pluralize }} <span>{% if active_filters %}match your filters{% else %}in total{% endif %}</span></h3>
+            <form method="get" class="ef-sort" id="sortForm">
+                {% for key, value in request.GET.items %}{% if key != "sort" and key != "page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+                <label for="efSort" class="text-nowrap"><i class="bi bi-sort-down me-1"></i>Sort by</label>
+                <select id="efSort" name="sort" class="form-select" data-autosubmit>
+                    {% for value, label in sort_choices %}<option value="{{ value }}" {% if sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </form>
+        </div>
+
+        {% if employees %}
+        <!-- Desktop table -->
+        <div class="table-responsive d-none d-xl-block">
+            <table class="table rec-table mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Employee</th>
+                        <th>Designation</th>
+                        <th>Location</th>
+                        <th>Joined</th>
+                        <th>Shift</th>
+                        <th>Roll</th>
+                        <th>Status</th>
+                        <th class="pe-4"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for e in employees %}
+                    <tr class="ef-row {% if not e.is_active %}inactive{% endif %}" data-href="{% url 'app:employee_profile' e.pk %}">
+                        <td class="ps-4">
+                            <div class="ef-person">
+                                <div class="ef-av t{{ e.name|avatar_tone }} {% if not e.is_active %}off{% endif %}">{{ e.name|initials }}</div>
+                                <div class="min-w-0">
+                                    <a href="{% url 'app:employee_profile' e.pk %}" class="ef-name">{{ e.name }}</a>
+                                    <div class="ef-id">#{{ e.emp_id }}{% if e.mobile_number %} &middot; {{ e.mobile_number }}{% endif %}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ e.designation|default:"-" }}</td>
+                        <td>
+                            {{ e.location.name|default:"-" }}
+                            {% if e.location and e.location.location_type %}<div class="ef-sub">{{ e.location.get_location_type_display }}</div>{% endif %}
+                        </td>
+                        <td class="text-nowrap">
+                            {{ e.joining_date|date:"d M Y" }}
+                            <div class="ef-sub">{% if e.is_active %}{{ e.joining_date|tenure }}{% if e.joining_date|tenure != "New" %} service{% endif %}{% elif e.exit_date %}left {{ e.exit_date|date:"d M Y" }}{% endif %}</div>
+                        </td>
+                        <td>{% if e.shift_rule %}{{ e.shift_rule.name }}{% else %}<span class="text-muted">Not assigned</span>{% endif %}</td>
+                        <td>{% if e.employment_type == "OFF_ROLL" %}<span class="ef-pill contract">Contract staff</span>{% else %}<span class="ef-pill payroll">Payroll staff</span>{% endif %}</td>
+                        <td>
+                            {% if e.is_active %}<span class="ef-pill active">Active</span>
+                            {% else %}<span class="ef-pill inactive">Inactive</span>
+                                {% if e.rehire_eligible == "NO" %}<span class="badge text-bg-danger ms-1" title="{{ e.get_exit_reason_display }}">No rehire</span>{% endif %}
+                            {% endif %}
+                        </td>
+                        <td class="pe-4 text-end"><i class="bi bi-chevron-right ef-chev"></i></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Phone / tablet cards -->
+        <div class="d-xl-none p-3 row row-cols-1 row-cols-md-2 g-0 gx-md-3">
+            {% for e in employees %}
+            <div class="col">
+            <a class="ef-card" href="{% url 'app:employee_profile' e.pk %}">
+                <div class="top">
+                    <div class="ef-av t{{ e.name|avatar_tone }} {% if not e.is_active %}off{% endif %}">{{ e.name|initials }}</div>
+                    <div class="grow">
+                        <div class="ef-name text-truncate">{{ e.name }}</div>
+                        <div class="ef-id">#{{ e.emp_id }} &middot; {{ e.designation|default:"-" }}</div>
+                    </div>
+                    {% if e.is_active %}<span class="ef-pill active">Active</span>{% else %}<span class="ef-pill inactive">Inactive</span>{% endif %}
+                </div>
+                <div class="meta">
+                    <div><span>Location</span><b>{{ e.location.name|default:"-" }}</b></div>
+                    <div><span>Joined</span><b>{{ e.joining_date|date:"d M Y" }}</b></div>
+                    <div><span>Shift</span><b>{{ e.shift_rule.name|default:"Not assigned" }}</b></div>
+                    <div><span>Roll</span><b>{% if e.employment_type == "OFF_ROLL" %}Contract staff{% else %}Payroll staff{% endif %}</b></div>
+                </div>
+            </a>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="ef-pager">
+            <div class="info">Showing <b>{{ page_obj.start_index }}-{{ page_obj.end_index }}</b> of <b>{{ total_count }}</b></div>
+            {% if is_paginated %}
+            <ul class="ef-pages">
+                <li>{% if page_obj.has_previous %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous"><i class="bi bi-chevron-left"></i></a>{% else %}<span class="dis"><i class="bi bi-chevron-left"></i></span>{% endif %}</li>
+                {% for n in page_links %}
+                    {% if n is None %}<li><span class="gap">&hellip;</span></li>
+                    {% elif n == page_obj.number %}<li><span class="num cur">{{ n }}</span></li>
+                    {% else %}<li><a class="num" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ n }}">{{ n }}</a></li>{% endif %}
+                {% endfor %}
+                <li>{% if page_obj.has_next %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next"><i class="bi bi-chevron-right"></i></a>{% else %}<span class="dis"><i class="bi bi-chevron-right"></i></span>{% endif %}</li>
+            </ul>
+            {% endif %}
+        </div>
+        {% else %}
+            <div class="ef-empty">
+                <i class="bi bi-person-x"></i>
+                <div class="fw-semibold text-body mb-1">No employees match these filters</div>
+                <div class="small mb-3">Try removing a filter or searching a different name.</div>
+                <a href="{{ clear_url }}" class="btn rec-btn-light btn-sm">Clear all filters</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/employee_filters.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/employee_filters.css' %}">
+{% endblock %}

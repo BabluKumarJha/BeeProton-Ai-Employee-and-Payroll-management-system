@@ -1,0 +1,23 @@
+# Secrets and personal data - never commit or upload these
+.env
+.env.bak
+.secret_key
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.enc
+backups/
+private_uploads/
+logs/
+employee_credentials*.csv
+*.xls
+*.xlsx
+
+# Tools
+.venv/
+venv/
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+staticfiles/

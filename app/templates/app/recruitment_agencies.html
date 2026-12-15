@@ -1,0 +1,100 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Recruitment Agencies{% endblock %}
+{% block page_title %}Recruitment Agencies{% endblock %}
+{% block mobile_page_title %}Agencies{% endblock %}
+
+{% block content %}
+<div class="container-fluid rec-page maxw-none">
+    {% include "app/partials/rec_tabs.html" %}
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Recruitment Agencies</h2>
+            <p class="text-muted mb-0">Manpower agencies that share candidate profiles. Pick the agency on each candidate.</p>
+        </div>
+        <a href="{% url 'app:recruitment_list' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to tracker</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 {% if can_add %}col-xl-8{% endif %}">
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                {% if agencies %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Agency</th>
+                                <th>Contact</th>
+                                <th>Fee terms</th>
+                                <th class="text-end">Profiles</th>
+                                <th class="text-end">In process</th>
+                                <th class="text-end">Joined</th>
+                                <th class="text-end" title="Open positions this agency closed">Positions closed</th>
+                                {% if can_change or can_delete %}<th class="text-end">Actions</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for a in agencies %}
+                            <tr class="{% if not a.is_active %}text-muted{% endif %}">
+                                <td>
+                                    <a href="{% url 'app:recruitment_list' %}?agency={{ a.pk }}" class="fw-semibold text-decoration-none">{{ a.name }}</a>
+                                    {% if not a.is_active %}<span class="badge text-bg-secondary ms-1">Inactive</span>{% endif %}
+                                </td>
+                                <td class="small">
+                                    {{ a.contact_person|default:"" }}
+                                    {% if a.phone %}<div>{{ a.phone }}</div>{% endif %}
+                                    {% if a.email %}<div>{{ a.email }}</div>{% endif %}
+                                </td>
+                                <td class="small">{{ a.fee_terms|default:"-" }}</td>
+                                <td class="text-end">{{ a.profiles }}</td>
+                                <td class="text-end">{{ a.in_process }}</td>
+                                <td class="text-end fw-semibold text-success">{{ a.joined }}</td>
+                                <td class="text-end">{% if a.positions_closed %}<a href="{% url 'app:opening_list' %}?status=CLOSED&closed_by={{ a.pk }}" class="rec-link">{{ a.positions_closed }}</a>{% else %}0{% endif %}</td>
+                                {% if can_change or can_delete %}
+                                <td class="text-end text-nowrap">
+                                    {% if can_change %}<a href="{% url 'app:agency_edit' a.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>{% endif %}
+                                    {% if can_delete and not a.profiles %}
+                                    <form method="post" action="{% url 'app:agency_delete' a.pk %}" class="d-inline"
+                                          data-confirm="Delete agency {{ a.name }}?">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small text-muted mt-3 mb-0">An agency with candidates can't be deleted - edit it and untick <strong>Active</strong> to stop using it.</p>
+                {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-building fs-1 d-block mb-2"></i>No agencies yet.
+                    </div>
+                {% endif %}
+            </div></div>
+        </div>
+
+        {% if can_add %}
+        <div class="col-12 col-xl-4">
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                <h3 class="h6 mb-3"><i class="bi bi-plus-circle me-2"></i>Add agency</h3>
+                <form method="post" action="{% url 'app:agency_add' %}" novalidate>
+                    {% csrf_token %}
+                    {% for field in form %}
+                        <div class="mb-3">{% include "app/partials/form_field.html" %}</div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-save me-2"></i>Save agency</button>
+                </form>
+            </div></div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+{% endblock %}

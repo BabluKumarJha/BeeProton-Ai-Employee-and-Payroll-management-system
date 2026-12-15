@@ -1,0 +1,268 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}
+    People
+{% endblock %}
+
+{% block page_title %}
+    People
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="page-heading-row">
+        <div>
+            <h2 class="section-title">
+                People directory
+            </h2>
+
+            <p class="section-subtitle">
+                Everyone on your team, their roles, branches and staff type.
+            </p>
+        </div>
+
+        {% if can_add_employee %}
+        <a
+            href="{% url 'app:employee_create' %}{% if roll %}?employment_type={{ roll }}{% endif %}"
+            class="btn btn-primary"
+        >
+            <i class="bi bi-person-plus-fill me-2"></i>
+            Add Employee
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="roll-tabs">
+        <a href="{% url 'app:employee_list' %}" class="roll-tab {% if not roll %}active{% endif %}">
+            <i class="bi bi-people"></i>
+            <div><div class="t-label">Everyone</div><div class="t-sub">{{ counts.all_active }} active</div></div>
+            <div class="t-count">{{ counts.all }}</div>
+        </a>
+        <a href="?roll=ON_ROLL" class="roll-tab {% if roll == 'ON_ROLL' %}active{% endif %}">
+            <i class="bi bi-bank"></i>
+            <div><div class="t-label">Payroll staff</div><div class="t-sub">Monthly payroll &middot; {{ counts.on_active }} active</div></div>
+            <div class="t-count">{{ counts.on }}</div>
+        </a>
+        <a href="?roll=OFF_ROLL" class="roll-tab {% if roll == 'OFF_ROLL' %}active{% endif %}">
+            <i class="bi bi-cash-coin"></i>
+            <div><div class="t-label">Contract staff</div><div class="t-sub">Agency / contract &middot; {{ counts.off_active }} active</div></div>
+            <div class="t-count">{{ counts.off }}</div>
+        </a>
+    </div>
+
+    <div class="content-card">
+
+        {% if roll == "ON_ROLL" %}
+            <div class="roll-note info"><i class="bi bi-info-circle me-1"></i>
+                Payroll staff: payroll staff; payslip emailed from the <strong>organisation email</strong>
+                with organisation name, logo and address. PF / ESIC / PT as set on each employee.
+            </div>
+        {% elif roll == "OFF_ROLL" %}
+            <div class="roll-note info"><i class="bi bi-info-circle me-1"></i>
+                Contract staff: contract / cash staff; payslip emailed from the <strong>second email</strong>
+                &mdash; plain slip, no organisation details.
+            </div>
+        {% endif %}
+        {% if no_email %}
+            <div class="roll-note warn"><i class="bi bi-envelope-exclamation me-1"></i>
+                <strong>{{ no_email }}</strong> active employee{{ no_email|pluralize }} here
+                ha{{ no_email|pluralize:"s,ve" }} no email &mdash; their payslip cannot be emailed. Add it with <em>Edit</em> on the profile.
+            </div>
+        {% endif %}
+
+        <div class="toolbar-row">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+
+                <input
+                    type="search"
+                    class="form-control"
+                    id="employeeSearch"
+                    placeholder="Search by name or employee ID..."
+                    autocomplete="off"
+                >
+
+                <button
+                    type="button"
+                    class="search-clear"
+                    id="employeeSearchClear"
+                    aria-label="Clear search"
+                >
+                    <i class="bi bi-x"></i>
+                </button>
+
+                <div
+                    class="search-suggestions"
+                    id="employeeSuggestions"
+                    role="listbox"
+                ></div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <select
+                    class="form-select"
+                    id="employeeStatusFilter"
+                >
+                    <option value="">All Employees</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="filter-summary d-none" id="filterSummary"></div>
+
+        <div class="table-responsive">
+            <table
+                class="table professional-table align-middle"
+                id="employeeTable"
+            >
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Designation</th>
+                        <th>Location</th>
+                        <th>Joining Date</th>
+                        {% if roll == "ON_ROLL" %}
+                            {% if can_view_payroll %}<th class="text-end">CTC / month</th>{% endif %}
+                            <th>PF / ESIC / PT</th>
+                            <th>Payment</th>
+                            <th>Slip email (company)</th>
+                        {% elif roll == "OFF_ROLL" %}
+                            {% if can_view_payroll %}<th class="text-end">CTC / month</th>{% endif %}
+                            <th>Mobile</th>
+                            <th>Payment</th>
+                            <th>Slip email (other)</th>
+                        {% else %}
+                            <th>Type</th>
+                            <th>Shift Rule</th>
+                        {% endif %}
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for employee in employees %}
+                        <tr
+                            data-status="{% if employee.is_active %}active{% else %}inactive{% endif %}"
+                            data-name="{{ employee.name }}"
+                            data-emp-id="{{ employee.emp_id }}"
+                        >
+                            <td>
+                                <div class="employee-cell">
+                                    <div class="employee-avatar">
+                                        {{ employee.name|first|upper }}
+                                    </div>
+
+                                    <div>
+                                        <a
+                                            href="{% url 'app:employee_profile' employee.pk %}"
+                                            class="employee-name text-decoration-none"
+                                        >
+                                            {{ employee.name }}
+                                        </a>
+
+                                        <div class="employee-id">
+                                            {{ employee.emp_id }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td>
+                                {{ employee.designation }}
+                            </td>
+
+                            <td>
+                                {{ employee.location|default:"-" }}
+                            </td>
+
+                            <td>
+                                {{ employee.joining_date|date:"d M Y" }}
+                            </td>
+
+                            {% if roll %}
+                                {% if can_view_payroll %}
+                                <td class="text-end text-nowrap">&#8377;{{ employee.ctc_pm|floatformat:0 }}</td>
+                                {% endif %}
+                                {% if roll == "ON_ROLL" %}
+                                <td>
+                                    <div class="stat-line">
+                                        PF {% if employee.is_pf %}&#8377;{{ employee.is_pf|floatformat:0 }}{% else %}<span class="muted-small">no</span>{% endif %}
+                                        &middot; ESIC {% if employee.is_esic %}{{ employee.is_esic|floatformat:"-2" }}%{% else %}<span class="muted-small">no</span>{% endif %}
+                                        &middot; PT {% if employee.is_pt %}&#8377;{{ employee.is_pt|floatformat:0 }}{% else %}<span class="muted-small">no</span>{% endif %}
+                                    </div>
+                                </td>
+                                {% else %}
+                                <td class="text-nowrap">{{ employee.mobile_number|default:"-" }}</td>
+                                {% endif %}
+                                <td>
+                                    {% if roll == "ON_ROLL" %}<span class="roll-badge roll-on"><i class="bi bi-bank me-1"></i>Payroll staff</span>
+                                    {% else %}<span class="roll-badge roll-off"><i class="bi bi-cash-coin me-1"></i>Contract staff</span>{% endif %}
+                                </td>
+                                <td>
+                                    {% if employee.email %}<span class="small">{{ employee.email }}</span>
+                                    {% else %}<span class="no-email"><i class="bi bi-exclamation-circle me-1"></i>No email</span>{% endif %}
+                                </td>
+                            {% else %}
+                                <td>
+                                    {% if employee.employment_type == "OFF_ROLL" %}<span class="roll-badge roll-off">Contract staff</span>
+                                    {% else %}<span class="roll-badge roll-on">Payroll staff</span>{% endif %}
+                                </td>
+                                <td>
+                                    {{ employee.shift_rule.name|default:"Not assigned" }}
+                                </td>
+                            {% endif %}
+
+                            <td>
+                                {% if employee.is_active %}
+                                    <span class="status-badge status-present">
+                                        Active
+                                    </span>
+                                {% else %}
+                                    <span class="status-badge status-neutral">
+                                        Inactive
+                                    </span>
+                                    {% if employee.rehire_eligible == "NO" %}<span class="badge text-bg-danger ms-1" title="{{ employee.get_exit_reason_display }}">No rehire</span>{% endif %}
+                                {% endif %}
+                            </td>
+
+                            <td class="text-end">
+                                <a
+                                    href="{% url 'app:employee_profile' employee.pk %}"
+                                    class="btn btn-sm btn-light"
+                                >
+                                    View
+                                    <i class="bi bi-arrow-right ms-1"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="10" class="empty-state">
+                                {% if roll == "OFF_ROLL" %}No contract employees yet. Set <em>Employment type = Contract staff</em> on an employee's Edit page.
+                                {% elif roll == "ON_ROLL" %}No payroll employees.
+                                {% else %}No employees found.{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/pages/employee_list.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/employee_list.js' %}" defer></script>
+{% endblock %}

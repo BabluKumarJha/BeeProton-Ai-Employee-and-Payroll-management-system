@@ -1,0 +1,149 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}{% if mode == "disable" %}Disable{% else %}Enable{% endif %} Employee{% endblock %}
+{% block page_title %}People{% endblock %}
+{% block mobile_page_title %}Employees{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">
+                {% if mode == "disable" %}Disable employee{% else %}Enable / re-hire employee{% endif %}
+            </h2>
+            <p class="text-muted mb-0">
+                <strong>{{ employee.name }}</strong> ({{ employee.emp_id }}) &middot; {{ employee.designation }}
+                {% if employee.location %}&middot; {{ employee.location }}{% endif %}
+                &middot; joined {{ employee.joining_date|date:"d M Y" }}
+            </p>
+        </div>
+        <a href="{% url 'app:employee_profile' employee.pk %}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+                    {% if mode == "disable" %}
+                        <div class="alert alert-warning small">
+                            A reason is required. It is saved in the employee's history and shown again
+                            if this person ever applies to rejoin.
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-md-5">
+                                <label class="form-label fw-semibold" for="{{ form.exit_date.id_for_label }}">{{ form.exit_date.label }} *</label>
+                                {{ form.exit_date }}
+                                <div class="form-text">{{ form.exit_date.help_text }}</div>
+                                {% for e in form.exit_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="col-12 col-md-7">
+                                <label class="form-label fw-semibold" for="{{ form.reason.id_for_label }}">{{ form.reason.label }} *</label>
+                                {{ form.reason }}
+                                {% for e in form.reason.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="{{ form.rehire_eligible.id_for_label }}">{{ form.rehire_eligible.label }} *</label>
+                                {{ form.rehire_eligible }}
+                                {% for e in form.rehire_eligible.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="{{ form.remarks.id_for_label }}">{{ form.remarks.label }} *</label>
+                                {{ form.remarks }}
+                                <div class="form-text">{{ form.remarks.help_text }}</div>
+                                {% for e in form.remarks.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    {{ form.confirm }}
+                                    <label class="form-check-label" for="{{ form.confirm.id_for_label }}">{{ form.confirm.label }}</label>
+                                </div>
+                                {% for e in form.confirm.errors %}<div class="text-danger small">Please tick this box to continue.</div>{% endfor %}
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-danger mt-4"><i class="bi bi-person-x me-2"></i>Disable employee</button>
+
+                    {% else %}
+                        {% if employee.rehire_eligible == "NO" %}
+                            <div class="alert alert-danger">
+                                <strong><i class="bi bi-exclamation-octagon me-1"></i>Marked "Do NOT rehire".</strong>
+                                {% if employee.exit_reason %}Reason: {{ employee.get_exit_reason_display }}.{% endif %}
+                                {% if employee.exit_remarks %}<div class="small mt-1">{{ employee.exit_remarks|linebreaksbr }}</div>{% endif %}
+                            </div>
+                        {% elif employee.rehire_eligible == "REVIEW" %}
+                            <div class="alert alert-warning">
+                                <strong>Rehire only after review.</strong>
+                                {% if employee.exit_reason %}Reason: {{ employee.get_exit_reason_display }}.{% endif %}
+                                {% if employee.exit_remarks %}<div class="small mt-1">{{ employee.exit_remarks|linebreaksbr }}</div>{% endif %}
+                            </div>
+                        {% elif employee.exit_reason %}
+                            <div class="alert alert-light border small">
+                                Left on {{ employee.exit_date|date:"d M Y"|default:"-" }}: {{ employee.get_exit_reason_display }}
+                                {% if employee.exit_remarks %}&mdash; {{ employee.exit_remarks }}{% endif %}
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">{{ form.mode.label }} *</label>
+                            {% for radio in form.mode %}
+                                <div class="form-check">
+                                    {{ radio.tag }}
+                                    <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        <div class="mb-3 maxw-260" id="rejoinBox">
+                            <label class="form-label fw-semibold" for="{{ form.rejoin_date.id_for_label }}">{{ form.rejoin_date.label }}</label>
+                            {{ form.rejoin_date }}
+                            <div class="form-text">{{ form.rejoin_date.help_text }}</div>
+                            {% for e in form.rejoin_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="{{ form.remarks.id_for_label }}">{{ form.remarks.label }} *</label>
+                            {{ form.remarks }}
+                            <div class="form-text">{{ form.remarks.help_text }}</div>
+                            {% for e in form.remarks.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+                        {% if employee.rehire_eligible == "NO" %}
+                        <div class="form-check mb-2">
+                            {{ form.override_no_rehire }}
+                            <label class="form-check-label fw-semibold text-danger" for="{{ form.override_no_rehire.id_for_label }}">{{ form.override_no_rehire.label }}</label>
+                            {% for e in form.override_no_rehire.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                        </div>
+                        {% endif %}
+                        <button type="submit" class="btn btn-success mt-2"><i class="bi bi-person-check me-2"></i>Enable employee</button>
+                    {% endif %}
+                </form>
+            </div></div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                <h3 class="h6 mb-3"><i class="bi bi-clock-history me-2"></i>Status history</h3>
+                {% for log in history %}
+                    <div class="border-start border-3 ps-3 mb-3 {% if log.action == 'DISABLED' %}border-danger{% else %}border-success{% endif %}">
+                        <div class="fw-semibold small">{{ log.get_action_display }} &middot; {{ log.effective_date|date:"d M Y" }}</div>
+                        {% if log.reason %}<div class="small">{{ log.get_reason_display }}</div>{% endif %}
+                        {% if log.rehire_eligible and log.action == 'DISABLED' %}<div class="small text-muted">{{ log.get_rehire_eligible_display }}</div>{% endif %}
+                        <div class="small text-muted">{{ log.remarks|linebreaksbr }}</div>
+                        <div class="small text-muted fst-italic">by {{ log.created_by.get_username|default:"system" }}, {{ log.created_at|date:"d M Y H:i" }}</div>
+                    </div>
+                {% empty %}
+                    <p class="small text-muted mb-0">No earlier status changes recorded.</p>
+                {% endfor %}
+            </div></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/employee_status_form.js' %}" defer></script>
+{% if mode == "disable" %}
+{{ rehire_defaults|json_script:"rehireDefaults" }}
+{% else %}
+{% endif %}
+{% endblock %}

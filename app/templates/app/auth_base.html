@@ -1,0 +1,85 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="application-name" content="{{ product_full_name }}">
+    <meta name="author" content="{{ developer_name }}">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#110A24">
+    <title>{% block title %}Sign in{% endblock %} &middot; {{ product_name }}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static product_icon %}">
+    <link rel="alternate icon" type="image/png" href="{% static 'app/img/favicon.png' %}">
+    <link rel="stylesheet" href="{% static 'vendor/geist/geist.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/instrument-serif/instrument-serif.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/auth.css' %}">
+</head>
+<body class="bp-auth">
+<div class="bp-auth-shell">
+    {# Left: product story #}
+    <section class="bp-auth-hero" aria-label="{{ product_full_name }}">
+        <div class="bp-auth-brand">
+            <img class="bp-auth-logo" src="{% static product_logo %}" alt="{{ product_name }} logo" width="92" height="92">
+            <div>
+                <strong>{{ product_name_main }} <em>{{ product_name_accent }}</em></strong>
+                <span>{{ product_tagline }}</span>
+            </div>
+        </div>
+
+        <h2>Attendance to payslip, <em>without the spreadsheets.</em></h2>
+
+        <ul class="bp-auth-features">
+            <li><i class="bi bi-fingerprint"></i><span><b>Open punch formats</b>Punch-log sheets, ZKTeco / eSSL ATTLOG, device push</span></li>
+            <li><i class="bi bi-cash-coin"></i><span><b>One payroll formula</b>Payslips, exports and portal always agree</span></li>
+            <li><i class="bi bi-shield-lock"></i><span><b>Encrypted at rest</b>Personal data, uploads and backups</span></li>
+            <li><i class="bi bi-person-badge"></i><span><b>My Desk for everyone</b>Attendance, time off and payslips</span></li>
+        </ul>
+
+        <div class="bp-auth-dev">
+            <img src="{% static developer_photo %}" alt="{{ developer_name }}" width="58" height="58">
+            <div class="bp-auth-dev-text">
+                <small>Designed &amp; developed by</small>
+                <strong>{{ developer_name }}</strong>
+                <span>{{ developer_role }}</span>
+            </div>
+            <span class="bp-auth-links">
+                <a href="{{ developer_github }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-github"></i>GitHub</a>
+                <a href="{{ developer_website }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-globe2"></i>Website</a>
+            </span>
+        </div>
+    </section>
+
+    {# Right: sign-in card #}
+    <main class="bp-auth-main">
+        <div class="bp-auth-card">
+            <div class="bp-auth-mobile-brand">
+                <img src="{% static product_logo %}" alt="" width="40" height="40">
+                <strong>{{ product_name }}</strong>
+            </div>
+
+            <span class="bp-auth-chip">{% block chip %}{% endblock %}</span>
+            <h1>{% block heading %}{% endblock %}</h1>
+            <p class="bp-auth-lead">{% block lead %}{% endblock %}</p>
+            {% if org_name %}<p class="bp-auth-org"><i class="bi bi-buildings"></i>{{ org_name }}</p>{% endif %}
+
+            {% include "app/partials/messages.html" %}
+
+            {% block form %}{% endblock %}
+
+            <div class="bp-auth-switch">{% block switch %}{% endblock %}</div>
+        </div>
+
+        <p class="bp-auth-footnote">
+            {{ product_full_name }} &middot; v{{ product_version }}<br>
+            {{ credit_line }} &middot;
+            <a href="{{ developer_github }}" target="_blank" rel="noopener noreferrer">{{ developer_github_label }}</a> &middot;
+            <a href="{{ developer_website }}" target="_blank" rel="noopener noreferrer">{{ developer_website_label }}</a>
+        </p>
+    </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+/* Page styles: templates/app/opening_form.html */
+.op-agency-pick{display:flex;flex-wrap:wrap;gap:8px;}
+.op-agency-pick label{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #d9dde3;
+    font-size:13px;font-weight:600;color:var(--rec-soft);cursor:pointer;background:#fff;user-select:none;}
+.op-agency-pick label:hover{border-color:var(--rec-green);color:var(--rec-ink);}
+.op-agency-pick .btn-check:checked + label{background:var(--rec-green);border-color:var(--rec-green);color:#fff;}
+.op-agency-pick .btn-check:checked + label i::before{content:"\F26E";}

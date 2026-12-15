@@ -1,0 +1,37 @@
+{% load static %}
+<aside class="bp-sidebar" id="bpSidebar" aria-label="Main navigation">
+    <a class="bp-brand" href="{% if is_hr_user %}{% url 'app:home' %}{% else %}{% url 'app:employee_self_dashboard' %}{% endif %}">
+        <img class="bp-brand-mark" src="{% static product_logo %}" alt="" width="46" height="46">
+        <span class="bp-brand-text">
+            <strong>{{ product_name_main }} <em>{{ product_name_accent }}</em></strong>
+            <small>People &amp; Payroll</small>
+        </span>
+    </a>
+
+    {% if org_name %}
+        <div class="bp-org" title="Organisation">
+            <i class="bi bi-buildings"></i>
+            <span>{{ org_name }}</span>
+        </div>
+    {% endif %}
+
+    <nav class="bp-nav">
+        <div class="bp-nav-label">Workspace</div>
+        {% include "app/partials/nav_links.html" %}
+
+        {% if is_admin_mode %}
+            <div class="bp-nav-label">Administration</div>
+            <a href="{% url 'admin:index' %}" class="sidebar-link">
+                <i class="bi bi-shield-lock"></i><span>Admin console</span>
+            </a>
+        {% endif %}
+    </nav>
+
+    <div class="bp-sidebar-foot">
+        <img class="bp-dev-photo" src="{% static developer_photo %}" alt="{{ developer_name }}" width="36" height="36" loading="lazy">
+        <div>
+            <span>Built by <a href="{{ developer_website }}" target="_blank" rel="noopener noreferrer">{{ developer_name }}</a></span>
+            <span class="bp-version">{{ product_name }} v{{ product_version }}</span>
+        </div>
+    </div>
+</aside>

@@ -1,0 +1,36 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Too many requests &middot; {{ product_name }}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static product_icon %}">
+    <link rel="stylesheet" href="{% static 'vendor/geist/geist.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/instrument-serif/instrument-serif.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'app/css/auth.css' %}">
+</head>
+<body class="bp-auth">
+<main class="bp-limit">
+    <div class="bp-auth-card bp-limit-card">
+        <img src="{% static product_logo %}" alt="" width="56" height="56" class="bp-limit-logo">
+        <span class="bp-auth-chip"><i class="bi bi-hourglass-split"></i> 429 &middot; slow down</span>
+        <h1>Too many requests</h1>
+        <p class="bp-auth-lead">{{ message }}</p>
+        <div class="bp-limit-timer" data-countdown="{{ retry_after }}" aria-live="polite">
+            <strong data-countdown-value>{{ retry_after }}</strong><span>seconds</span>
+        </div>
+        <div class="bp-limit-actions">
+            {% if back_url %}<a class="btn btn-outline-secondary" href="{{ back_url }}"><i class="bi bi-arrow-left"></i>Back</a>{% endif %}
+            <a class="btn btn-primary" href="{{ request.get_full_path }}" data-countdown-ready aria-disabled="true"><i class="bi bi-arrow-clockwise"></i>Try again</a>
+        </div>
+        <p class="bp-limit-note">These limits protect the server and your data from accidental double submits and automated abuse.</p>
+    </div>
+</main>
+<script src="{% static 'app/js/pages/rate_limited.js' %}" defer></script>
+</body>
+</html>

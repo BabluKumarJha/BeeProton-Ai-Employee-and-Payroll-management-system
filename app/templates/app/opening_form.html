@@ -1,0 +1,80 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}{% if o %}Edit{% else %}New{% endif %} Opening | Hiring{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Open Positions{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page maxw-1040">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4">
+        <div>
+            <div class="rec-crumbs"><a href="{% url 'app:opening_list' %}">Open positions</a><i class="bi bi-chevron-right small"></i><span>{% if o %}Edit{% else %}New opening{% endif %}</span></div>
+            <h2 class="rec-title">{% if o %}{{ o.title }}{% else %}New opening{% endif %}</h2>
+            <p class="rec-sub">{% if o %}Update the opening. Use <strong>Close position</strong> on its page to record who closed it.{% else %}Add a job profile you need to hire for.{% endif %}</p>
+        </div>
+        <a href="{% if o %}{% url 'app:opening_detail' o.pk %}{% else %}{{ back }}{% endif %}" class="btn rec-btn-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    </div>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.errors %}<div class="alert alert-danger rounded-12"><i class="bi bi-exclamation-triangle-fill me-2"></i>Please fix the fields marked in red.</div>{% endif %}
+
+        <section class="rec-card">
+            <div class="rec-card-head"><div class="rec-step">1</div><div><h3>Position</h3><p>What role, where, and how many people.</p></div></div>
+            <div class="rec-card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.title icon="bi-briefcase" %}
+                        <datalist id="position-options">{% for p in positions %}<option value="{{ p }}">{% endfor %}</datalist></div>
+                    <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.location %}</div>
+                    <div class="col-6 col-md-3">{% include "app/partials/rec_field.html" with field=form.vacancies %}</div>
+                    <div class="col-6 col-md-3">{% include "app/partials/rec_field.html" with field=form.priority %}</div>
+                    <div class="col-6 col-md-3">{% include "app/partials/rec_field.html" with field=form.employment_type %}</div>
+                    <div class="col-6 col-md-3">{% if form.status %}{% include "app/partials/rec_field.html" with field=form.status %}{% else %}<div class="rec-field"><span class="rec-label">Status</span><div class="form-control d-flex align-items-center bg-rec">{{ o.get_status_display }}</div></div>{% endif %}</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="rec-card">
+            <div class="rec-card-head"><div class="rec-step">2</div><div><h3>Budget, timeline &amp; requirements</h3><p>Monthly salary budget and when you need the person.</p></div></div>
+            <div class="rec-card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.salary_min prefix="₹" suffix="/ month" %}</div>
+                    <div class="col-12 col-md-6">{% include "app/partials/rec_field.html" with field=form.salary_max prefix="₹" suffix="/ month" %}</div>
+                    <div class="col-12 col-md-4">{% include "app/partials/rec_field.html" with field=form.opened_on %}</div>
+                    <div class="col-12 col-md-4">{% include "app/partials/rec_field.html" with field=form.target_date %}</div>
+                    <div class="col-12 col-md-4">{% include "app/partials/rec_field.html" with field=form.experience %}</div>
+                    <div class="col-12">{% include "app/partials/rec_field.html" with field=form.description %}</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="rec-card">
+            <div class="rec-card-head"><div class="rec-step">3</div><div><h3>Shared with agencies</h3><p>Tick the agencies you've sent this requirement to.</p></div></div>
+            <div class="rec-card-body">
+                {% if form.assigned_agencies.field.queryset %}
+                <div class="op-agency-pick">
+                    {% for cb in form.assigned_agencies %}{{ cb.tag }}<label for="{{ cb.id_for_label }}"><i class="bi bi-plus-lg"></i>{{ cb.choice_label }}</label>{% endfor %}
+                </div>
+                {% else %}
+                    <p class="small text-muted mb-0">No agencies yet. <a href="{% url 'app:agency_list' %}" class="rec-link">Add agencies</a> first.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <div class="rec-actions">
+            <span class="hint"><i class="bi bi-info-circle me-1"></i>Fields marked <span class="rec-req ms-0">*</span> are required.</span>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% if o %}{% url 'app:opening_detail' o.pk %}{% else %}{{ back }}{% endif %}" class="btn rec-btn-ghost">Cancel</a>
+                <button type="submit" class="btn rec-btn-primary"><i class="bi bi-check2 me-1"></i>{% if o %}Save changes{% else %}Create opening{% endif %}</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/opening_form.css' %}">
+{% endblock %}

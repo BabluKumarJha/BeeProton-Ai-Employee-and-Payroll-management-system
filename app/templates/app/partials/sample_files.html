@@ -1,0 +1,22 @@
+{% load static %}
+{# Downloadable sample files. Needs: which = "attendance" | "employees" | "holidays" #}
+<div class="bp-samples">
+    <div class="bp-samples-head">
+        <i class="bi bi-download"></i>
+        <div>
+            <strong>Sample files</strong>
+            <span>Download, replace the example rows with your data, upload.</span>
+        </div>
+    </div>
+    <ul class="bp-samples-list">
+        {% if which == "attendance" %}
+            <li><a href="{% static 'samples/attendance_punch_log_sample.xlsx' %}" download><i class="bi bi-file-earmark-excel"></i><span><b>Punch log (Excel)</b>emp_id, date, time, direction, device</span></a></li>
+            <li><a href="{% static 'samples/attendance_punch_log_sample.csv' %}" download><i class="bi bi-filetype-csv"></i><span><b>Punch log (CSV)</b>same columns, comma separated</span></a></li>
+            <li><a href="{% static 'samples/attendance_attlog_sample.dat' %}" download><i class="bi bi-file-earmark-binary"></i><span><b>ZKTeco / eSSL ATTLOG (.dat)</b>raw device log from USB download</span></a></li>
+        {% elif which == "employees" %}
+            <li><a href="{% static 'samples/employee_import_sample.xlsx' %}" download><i class="bi bi-file-earmark-excel"></i><span><b>Employee list (Excel)</b>emp_id, name, joining_date, designation &hellip;</span></a></li>
+        {% elif which == "holidays" %}
+            <li><a href="{% static 'samples/holiday_list_sample.csv' %}" download><i class="bi bi-filetype-csv"></i><span><b>Holiday list (CSV)</b>Date, Holiday Name, Location, Paid</span></a></li>
+        {% endif %}
+    </ul>
+</div>

@@ -1,0 +1,288 @@
+{% extends "app/base.html" %}
+{% load static %}
+
+{% block title %}Devices &amp; Punches{% endblock %}
+{% block page_title %}Devices &amp; Punches{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Devices &amp; Punches</h2>
+            <p class="text-muted mb-0">
+                Live IN/OUT punches from ZKTeco-protocol devices (ZKTeco, eSSL and rebrands) over the open ADMS push protocol,
+                the REST API, or a vendor API. Punch files can still be uploaded on
+                <a href="{% url 'app:attendance_import' %}">Import punches</a>.
+            </p>
+        </div>
+        <div class="text-end small">
+            {% if settings.last_sync_at %}
+                <div>Last API sync: <strong>{{ settings.last_sync_at|date:"d M Y, H:i" }}</strong>
+                    {% if settings.last_sync_ok %}<span class="badge text-bg-success">OK</span>{% else %}<span class="badge text-bg-danger">Failed</span>{% endif %}
+                </div>
+            {% else %}
+                <div class="text-muted">No API sync yet</div>
+            {% endif %}
+            <div class="text-muted">{{ punch_total }} punches stored</div>
+        </div>
+    </div>
+
+    <!-- How it connects -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body p-4">
+                <h3 class="h6"><i class="bi bi-cloud-download me-2"></i>1. Vendor API (pull)</h3>
+                <p class="small text-muted mb-2">BeeProton PeopleDesk calls eSSL's API (eBioserver / eTimeTrackLite Web <code>GetTransactionsLog</code>) or any JSON API.</p>
+                <div class="small">Status:
+                    {% if settings.provider == "NONE" %}<span class="badge text-bg-secondary">Not configured</span>
+                    {% else %}<span class="badge text-bg-primary text-wrap text-start">{{ settings.get_provider_display }}</span>{% endif %}
+                </div>
+                {% if can_manage and settings.provider != "NONE" %}
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <form method="post" action="{% url 'app:biometric_test' %}">{% csrf_token %}
+                        <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-plug me-1"></i>Test connection</button>
+                    </form>
+                    <form method="post" action="{% url 'app:biometric_sync' %}">{% csrf_token %}
+                        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Sync now</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div></div>
+        </div>
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body p-4">
+                <h3 class="h6"><i class="bi bi-broadcast me-2"></i>2. Device push (ADMS)</h3>
+                <p class="small text-muted mb-2">On each eSSL device: <em>Comm &rsaquo; Cloud Server / ADMS</em> &rarr; server address</p>
+                <code class="d-block small mb-2">{{ adms_url }}</code>
+                <div class="small">Status:
+                    {% if settings.adms_enabled %}<span class="badge text-bg-success">Accepting pushes</span>
+                    {% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}
+                </div>
+            </div></div>
+        </div>
+        <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm h-100"><div class="card-body p-4">
+                <h3 class="h6"><i class="bi bi-code-slash me-2"></i>3. BeeProton PeopleDesk REST API</h3>
+                <p class="small text-muted mb-2">Other systems can POST punches / GET attendance.</p>
+                <code class="d-block small">POST {{ api_base }}punches/</code>
+                <code class="d-block small mb-2">GET&nbsp; {{ api_base }}attendance/?from=&amp;to=</code>
+                <div class="small">Status:
+                    {% if settings.inbound_api_enabled %}<span class="badge text-bg-success">Enabled</span>
+                    {% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}
+                </div>
+                {% if can_manage and settings.inbound_api_enabled %}
+                    <div class="small mt-2">Header <code>X-API-Key</code>:
+                        {% if settings.inbound_api_key_hint %}
+                            <span class="badge text-bg-light border">{{ settings.inbound_api_key_hint }}</span>
+                        {% else %}
+                            <span class="badge text-bg-warning">Not set</span>
+                        {% endif %}
+                    </div>
+                    <div class="small text-muted mt-1">
+                        The key is kept in the server's <code>.env</code> file (<code>BIOMETRIC_INBOUND_API_KEY</code>),
+                        never in the database. To change it run <code>python setup_env.py --rotate BIOMETRIC_INBOUND_API_KEY</code>
+                        and restart the server.
+                    </div>
+                {% endif %}
+            </div></div>
+        </div>
+    </div>
+
+    {% if unmatched_count %}
+        <div class="alert alert-warning">
+            <strong>{{ unmatched_count }}</strong> punch(es) have an employee code that is not in BeeProton PeopleDesk:
+            {{ unmatched_codes|join:", " }}{% if unmatched_codes|length == 30 %} &hellip;{% endif %}.
+            Add these employees (same Employee ID as on the device) and click <em>Rebuild attendance</em>.
+            <a href="?unmatched=1" class="ms-2">Show them</a>
+        </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <!-- Settings -->
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                <h3 class="h5 mb-3"><i class="bi bi-gear me-2"></i>Settings</h3>
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+                    <h4 class="h6 text-muted text-uppercase mt-2">Vendor API</h4>
+                    {% include "app/partials/policy_field.html" with field=form.provider %}
+                    {% include "app/partials/policy_field.html" with field=form.api_url %}
+                    {% include "app/partials/policy_field.html" with field=form.api_username %}
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-shield-lock me-1"></i>API password and API key are secrets: set them in the
+                        server's <code>.env</code> file (<code>BIOMETRIC_API_PASSWORD</code>, <code>BIOMETRIC_API_KEY</code>).
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.api_date_format %}</div>
+                        <div class="col-md-3">{% include "app/partials/policy_field.html" with field=form.api_timeout_seconds %}</div>
+                        <div class="col-md-3">{% include "app/partials/policy_field.html" with field=form.sync_lookback_days %}</div>
+                    </div>
+
+                    <details class="mb-3">
+                        <summary class="small fw-semibold">JSON REST field names (only for "Generic JSON REST API")</summary>
+                        <div class="row g-2 mt-2">
+                            <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.json_code_field %}</div>
+                            <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.json_time_field %}</div>
+                            <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.json_direction_field %}</div>
+                            <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.json_serial_field %}</div>
+                        </div>
+                    </details>
+
+                    <h4 class="h6 text-muted text-uppercase mt-3">Punches &rarr; attendance</h4>
+                    {% include "app/partials/policy_field.html" with field=form.auto_build_attendance %}
+                    {% include "app/partials/policy_field.html" with field=form.mark_absent_without_punch %}
+                    <div class="row g-2">
+                        <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.duplicate_punch_minutes %}</div>
+                        <div class="col-md-6">{% include "app/partials/policy_field.html" with field=form.overnight_cutoff_hours %}</div>
+                    </div>
+
+                    <h4 class="h6 text-muted text-uppercase mt-3">Receiving</h4>
+                    {% include "app/partials/policy_field.html" with field=form.adms_enabled %}
+                    {% include "app/partials/policy_field.html" with field=form.inbound_api_enabled %}
+
+                    {% if can_manage %}
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-2"></i>Save settings</button>
+                    {% endif %}
+                </form>
+            </div></div>
+        </div>
+
+        <!-- Devices + actions -->
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-sm mb-4"><div class="card-body p-4">
+                <h3 class="h5 mb-3"><i class="bi bi-fingerprint me-2"></i>Devices</h3>
+                <p class="small text-muted">
+                    Serial number is on the device (Menu &rsaquo; System Info). Link each device to its outlet so
+                    staff there are marked absent when they don't punch. Devices that push by themselves appear
+                    here as <em>Pending</em> until approved.
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Device</th><th>Location</th><th>Last seen</th><th>Last punch</th><th></th></tr></thead>
+                        <tbody>
+                        {% for d in devices %}
+                            <tr>
+                                <td><strong>{{ d.name|default:"-" }}</strong><div class="small text-muted">{{ d.serial_number }}{% if d.ip_address %} &middot; {{ d.ip_address }}{% endif %}</div></td>
+                                <td>{{ d.location|default:"-" }}</td>
+                                <td class="small">{{ d.last_seen|date:"d M H:i"|default:"-" }}</td>
+                                <td class="small">{{ d.last_punch_at|date:"d M H:i"|default:"-" }}</td>
+                                <td class="text-nowrap">
+                                    {% if d.is_approved %}<span class="badge text-bg-success">Approved</span>{% else %}<span class="badge text-bg-warning">Pending</span>{% endif %}
+                                    {% if can_manage %}
+                                    <form method="post" action="{% url 'app:biometric_device_toggle' d.pk %}" class="d-inline">{% csrf_token %}
+                                        <button class="btn btn-sm btn-light" type="submit">{% if d.is_approved %}Block{% else %}Approve{% endif %}</button>
+                                    </form>
+                                    {% if request.user.is_superuser %}<a class="btn btn-sm btn-light" href="{% url 'admin:app_biometricdevice_change' d.pk %}"><i class="bi bi-pencil"></i></a>{% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="text-muted text-center small">No devices yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if can_manage %}
+                <details>
+                    <summary class="small fw-semibold">Add device</summary>
+                    <form method="post" action="{% url 'app:biometric_device_add' %}" class="row g-2 mt-2">
+                        {% csrf_token %}
+                        <div class="col-md-6"><label class="form-label small">{{ device_form.name.label }}</label>{{ device_form.name }}</div>
+                        <div class="col-md-6"><label class="form-label small">{{ device_form.serial_number.label }}</label>{{ device_form.serial_number }}</div>
+                        <div class="col-md-6"><label class="form-label small">{{ device_form.location.label }}</label>{{ device_form.location }}</div>
+                        <div class="col-md-6 d-flex align-items-end gap-3">
+                            <div class="form-check">{{ device_form.is_approved }}<label class="form-check-label small" for="{{ device_form.is_approved.id_for_label }}">Approved</label></div>
+                            <div class="form-check">{{ device_form.pull_via_api }}<label class="form-check-label small" for="{{ device_form.pull_via_api.id_for_label }}">Pull via API</label></div>
+                        </div>
+                        <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Add device</button></div>
+                    </form>
+                </details>
+                {% endif %}
+            </div></div>
+
+            {% if can_manage %}
+            <div class="card border-0 shadow-sm mb-4"><div class="card-body p-4">
+                <h3 class="h5 mb-2"><i class="bi bi-calendar-range me-2"></i>Sync / rebuild a period</h3>
+                <p class="small text-muted">
+                    <strong>Sync</strong> pulls punches from the vendor API for the dates. <strong>Rebuild</strong> re-creates
+                    attendance from punches already stored (after adding employees, approving a device or changing rules).
+                </p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-6"><label class="form-label small">From</label><input form="periodSync" type="date" name="from_date" class="form-control form-control-sm"></div>
+                    <div class="col-6"><label class="form-label small">To</label><input form="periodSync" type="date" name="to_date" class="form-control form-control-sm" value="{{ today|date:'Y-m-d' }}"></div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <form id="periodSync" method="post" action="{% url 'app:biometric_sync' %}">{% csrf_token %}
+                        <button class="btn btn-sm btn-outline-primary" type="submit" {% if settings.provider == "NONE" %}disabled{% endif %}>Sync period from API</button>
+                    </form>
+                    <form method="post" action="{% url 'app:biometric_rebuild' %}" data-copy-period-from="periodSync">
+                        {% csrf_token %}
+                        <input type="hidden" name="from_date"><input type="hidden" name="to_date">
+                        <button class="btn btn-sm btn-outline-secondary" type="submit">Rebuild attendance</button>
+                    </form>
+                </div>
+            </div></div>
+            {% endif %}
+
+            <div class="card border-0 shadow-sm"><div class="card-body p-4">
+                <h3 class="h5 mb-3"><i class="bi bi-clock-history me-2"></i>Sync history</h3>
+                <ul class="list-unstyled small mb-0">
+                {% for run in runs %}
+                    <li class="mb-2">
+                        {% if run.ok %}<span class="badge text-bg-success">OK</span>{% else %}<span class="badge text-bg-danger">Failed</span>{% endif %}
+                        {{ run.started_at|date:"d M H:i" }} &middot; {{ run.triggered_by }}
+                        <div class="text-muted">{{ run.message|truncatechars:240 }}</div>
+                    </li>
+                {% empty %}
+                    <li class="text-muted">No syncs yet.</li>
+                {% endfor %}
+                </ul>
+            </div></div>
+        </div>
+    </div>
+
+    <!-- Punch log -->
+    <div class="card border-0 shadow-sm mt-4 mb-4"><div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h3 class="h5 mb-0"><i class="bi bi-list-ul me-2"></i>Raw punches</h3>
+            <form method="get" class="d-flex gap-2">
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Employee code / name">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Search</button>
+            </form>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Time</th><th>Code</th><th>Employee</th><th>Direction</th><th>Device</th><th>Source</th></tr></thead>
+                <tbody>
+                {% for p in punches %}
+                    <tr>
+                        <td>{{ p.punch_time|date:"d M Y H:i:s" }}</td>
+                        <td>{{ p.employee_code }}</td>
+                        <td>{% if p.employee %}<a href="{% url 'app:employee_profile' p.employee.pk %}">{{ p.employee.name }}</a>{% else %}<span class="badge text-bg-warning">Not in BeeProton PeopleDesk</span>{% endif %}</td>
+                        <td>{{ p.get_direction_display }}</td>
+                        <td class="small">{{ p.device|default:p.device_serial|default:"-" }}</td>
+                        <td class="small">{{ p.get_source_display }}</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted">No punches received yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.has_other_pages %}
+            <nav class="d-flex gap-2 small">
+                {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}">&laquo; Newer</a>{% endif %}
+                <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}">Older &raquo;</a>{% endif %}
+            </nav>
+        {% endif %}
+    </div></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/biometric.js' %}" defer></script>
+{% endblock %}

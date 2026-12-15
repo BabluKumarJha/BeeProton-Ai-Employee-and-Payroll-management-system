@@ -1,0 +1,314 @@
+{% extends "app/base.html" %}
+{% load static %}
+{% load hrm_format %}
+
+{% block title %}Hiring Pipeline{% endblock %}
+{% block page_title %}Hiring Pipeline{% endblock %}
+{% block mobile_page_title %}Recruitment{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid rec-page rec-wide">
+    {% include "app/partials/rec_tabs.html" %}
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="rec-title">Hiring Pipeline</h2>
+            <p class="rec-sub">Profiles from agencies and walk-ins. Click a candidate to open the profile.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 rec-head-actions">
+            {% if can_view_agencies %}
+            <a href="{% url 'app:agency_list' %}" class="btn rec-btn-light">
+                <i class="bi bi-building me-1"></i>Agencies
+            </a>
+            {% endif %}
+            <a href="{% url 'app:recruitment_export' %}?{{ querystring }}" class="btn rec-btn-light">
+                <i class="bi bi-download me-1"></i>Export
+            </a>
+            {% if can_add %}
+            <a href="{% url 'app:candidate_add' %}?back={{ request.get_full_path|urlencode }}" class="btn rec-btn-primary">
+                <i class="bi bi-person-plus me-1"></i>Add Candidate
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="rec-stats">
+        <a class="rec-stat {% if not filtered %}on{% endif %}" href="{% url 'app:recruitment_list' %}">
+            <div class="label">Profiles{% if filtered %} (filtered){% endif %}</div>
+            <div class="value">{{ stats.total }}</div>
+        </a>
+        <a class="rec-stat {% if f.final_status == 'IN_PROCESS' %}on{% endif %}" href="?final_status=IN_PROCESS">
+            <div class="label">In process</div>
+            <div class="value text-info-strong">{{ stats.in_process }}</div>
+        </a>
+        <a class="rec-stat {% if f.stage == 'offered' %}on{% endif %}" href="?stage=offered">
+            <div class="label">Offered, yet to join</div>
+            <div class="value text-rec-amber">{{ stats.offers }}</div>
+        </a>
+        <a class="rec-stat {% if f.final_status == 'JOINED' %}on{% endif %}" href="?final_status=JOINED">
+            <div class="label">Joined</div>
+            <div class="value text-rec-green">{{ stats.joined }}</div>
+        </a>
+        <a class="rec-stat {% if f.final_status == 'REJECTED' %}on{% endif %}" href="?final_status=REJECTED">
+            <div class="label">Rejected</div>
+            <div class="value text-rec-red">{{ stats.rejected }}</div>
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4 rec-list-card rounded-14">
+        <div class="card-body p-4">
+            <button class="btn rec-btn-light w-100 justify-content-between align-items-center rec-filter-toggle mb-3" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#recFilters" aria-expanded="{% if active_filters %}true{% else %}false{% endif %}">
+                <span><i class="bi bi-sliders me-2"></i>Filters{% if active_filters %} <span class="badge rounded-pill bg-rec-green">{{ active_filters }}</span>{% endif %}</span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
+            <form method="get" class="row g-3 align-items-end mb-3 collapse d-lg-flex {% if active_filters %}show{% endif %}" id="recFilters">
+                <div class="col-12 col-md-3">
+                    <label class="form-label small">Search</label>
+                    <input type="text" name="q" value="{{ f.q }}" class="form-control" placeholder="Name, mobile, position, remarks">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">By agency</label>
+                    <select name="agency" class="form-select">
+                        <option value="">All sources</option>
+                        <option value="direct" {% if f.agency == "direct" %}selected{% endif %}>Direct / walk-in</option>
+                        {% for a in agencies %}
+                            <option value="{{ a.pk }}" {% if f.agency == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.name }}{% if not a.is_active %} (inactive){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Position</label>
+                    <select name="position" class="form-select">
+                        <option value="">All positions</option>
+                        {% for p in positions %}
+                            <option value="{{ p }}" {% if f.position == p %}selected{% endif %}>{{ p }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Hiring for</label>
+                    <select name="location" class="form-select">
+                        <option value="">All locations</option>
+                        {% for loc in locations %}
+                            <option value="{{ loc.pk }}" {% if f.location == loc.pk|stringformat:"s" %}selected{% endif %}>{{ loc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">Final status</label>
+                    <select name="final_status" class="form-select">
+                        <option value="">Any</option>
+                        {% for value, label in final_choices %}
+                            <option value="{{ value }}" {% if f.final_status == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">Waiting at stage</label>
+                    <select name="stage" class="form-select">
+                        <option value="">Any stage</option>
+                        {% for value, label in stage_choices %}
+                            <option value="{{ value }}" {% if f.stage == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Received from</label>
+                    <input type="date" name="date_from" value="{{ f.date_from }}" class="form-control">
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Received to</label>
+                    <input type="date" name="date_to" value="{{ f.date_to }}" class="form-control">
+                </div>
+                <div class="col-12 col-md-3 d-flex gap-2">
+                    <button class="btn rec-btn-primary flex-fill h-44" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+                    <a href="{% url 'app:recruitment_list' %}" class="btn rec-btn-light d-flex align-items-center h-44">Reset</a>
+                </div>
+            </form>
+
+            {% if opening_filter %}
+                <div class="rec-chipf"><i class="bi bi-briefcase"></i>Opening: {{ opening_filter }}
+                    <a href="{% url 'app:recruitment_list' %}" title="Show all candidates"><i class="bi bi-x"></i></a></div>
+            {% endif %}
+            {% if candidates %}
+            <div class="table-responsive d-none d-xxl-block">
+                <table class="table rec-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Sr.</th>
+                            <th>Candidate</th>
+                            <th>Position</th>
+                            <th class="text-end">Salary <span class="text-lowercase fw-normal">(exp. / offered)</span></th>
+                            <th>Availability</th>
+                            <th class="text-center" title="Resume status">Resume</th>
+                            <th class="text-center">Screening</th>
+                            <th class="text-center">Round 1</th>
+                            <th class="text-center">Round 2</th>
+                            <th>Offer &amp; DOJ</th>
+                            <th>Final status</th>
+                            {% if can_change %}<th></th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for c in candidates %}
+                        <tr class="rec-row" data-href="{% url 'app:candidate_detail' c.pk %}?back={{ request.get_full_path|urlencode }}" title="Open profile">
+                            <td class="text-muted">{{ sr_start|add:forloop.counter }}</td>
+                            <td class="rec-cand">
+                                <a href="{% url 'app:candidate_detail' c.pk %}?back={{ request.get_full_path|urlencode }}" class="rec-name-link">{{ c.candidate_name }}</a>
+                                {% if c.remarks %}<i class="bi bi-chat-left-text rec-note" title="{{ c.remarks }}"></i>{% endif %}
+                                <div class="rec-cand-sub">
+                                    <span class="{% if not c.agency %}text-muted{% endif %}"><i class="bi bi-building"></i>{{ c.source_name }}</span>
+                                    <span><i class="bi bi-calendar3"></i>{{ c.received_on|date:"d-m-Y" }}</span>
+                                </div>
+                            </td>
+                            <td>{{ c.position }}{% if c.location %}<div class="small text-muted">{{ c.location.name }}</div>{% endif %}</td>
+                            <td class="text-end text-nowrap">
+                                {% if c.expected_salary is not None %}&#8377;{{ c.expected_salary|inr }}{% else %}<span class="text-muted">-</span>{% endif %}
+                                {% if c.offered_salary is not None %}<div class="small text-rec-green">&#8377;{{ c.offered_salary|inr }} offered</div>{% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if c.availability == "IMMEDIATE" %}<span class="badge text-bg-success-subtle text-success-emphasis border">Immediate</span>
+                                {% else %}<span class="badge text-bg-warning-subtle text-warning-emphasis border">Notice{% if c.notice_period_days %} {{ c.notice_period_days }}d{% endif %}</span>{% endif %}
+                            </td>
+                            <td class="text-center">{% include "app/partials/stage_icon.html" with v=c.resume_status label="Resume" %}</td>
+                            <td class="text-center">{% include "app/partials/stage_icon.html" with v=c.screening label="Screening" %}</td>
+                            <td class="text-center">{% include "app/partials/stage_icon.html" with v=c.round1 label="Round 1" %}</td>
+                            <td class="text-center">{% include "app/partials/stage_icon.html" with v=c.round2 label="Round 2" %}</td>
+                            <td class="text-nowrap">
+                                {% if c.status == "OFFERED" %}<span class="badge text-bg-warning">Offer made</span>
+                                {% elif c.status == "ACCEPTED" %}<span class="badge text-bg-primary">Offer accepted</span>
+                                {% elif c.status == "DECLINED" %}<span class="badge text-bg-danger">Offer declined</span>
+                                {% elif c.status == "ON_HOLD" %}<span class="badge text-bg-secondary">On hold</span>
+                                {% else %}<span class="text-muted small">-</span>{% endif %}
+                                {% if c.date_of_joining %}<div class="small text-muted mt-1"><i class="bi bi-calendar-check me-1"></i>{{ c.date_of_joining|date:"d-m-Y" }}</div>{% endif %}
+                            </td>
+                            <td class="text-nowrap">
+                                {% if c.final_status == "JOINED" %}<span class="badge text-bg-success">Joined</span>
+                                    {% if c.employee %}<a href="{% url 'app:employee_profile' c.employee.pk %}" class="small d-block rec-link">{{ c.employee.emp_id }}</a>{% endif %}
+                                {% elif c.final_status == "REJECTED" %}<span class="badge text-bg-danger">Rejected</span>
+                                    {% if c.rejected_at %}<div class="small text-muted">at {{ c.rejected_at }}</div>{% endif %}
+                                {% elif c.final_status == "NOT_JOINED" %}<span class="badge text-bg-dark">Did not join</span>
+                                {% elif c.final_status == "ON_HOLD" %}<span class="badge text-bg-secondary">On hold</span>
+                                {% else %}<span class="badge text-bg-info">In process</span><div class="small text-muted">{{ c.current_stage }}</div>{% endif %}
+                            </td>
+                            {% if can_change %}
+                            <td class="text-end text-nowrap">
+                                {% if can_change %}
+                                <a href="{% url 'app:candidate_edit' c.pk %}?back={{ request.get_full_path|urlencode }}" class="rec-icon-btn" title="Edit / update stage"><i class="bi bi-pencil"></i></a>
+                                {% endif %}
+
+                            </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Phone / tablet: one card per candidate -->
+            <div class="d-xxl-none row row-cols-1 row-cols-md-2 g-0 gx-md-3">
+                {% for c in candidates %}
+                <div class="col">
+                <a class="rec-mcard" href="{% url 'app:candidate_detail' c.pk %}?back={{ request.get_full_path|urlencode }}">
+                    <div class="top">
+                        <div class="min-w-0">
+                            <div class="nm">{{ c.candidate_name }}</div>
+                            <div class="sub">{{ c.position }}{% if c.location %} &middot; {{ c.location.name }}{% endif %} &middot; {{ c.source_name }}</div>
+                        </div>
+                        {% if c.final_status == "JOINED" %}<span class="badge text-bg-success">Joined</span>
+                        {% elif c.final_status == "REJECTED" %}<span class="badge text-bg-danger">Rejected</span>
+                        {% elif c.final_status == "NOT_JOINED" %}<span class="badge text-bg-dark">Did not join</span>
+                        {% elif c.final_status == "ON_HOLD" %}<span class="badge text-bg-secondary">On hold</span>
+                        {% elif c.status == "OFFERED" or c.status == "ACCEPTED" %}<span class="badge text-bg-warning">{{ c.get_status_display }}</span>
+                        {% else %}<span class="badge text-bg-info">In process</span>{% endif %}
+                    </div>
+                    <div class="dots" title="Resume, Screening, Round 1, Round 2">
+                        {% for v in c.stage_values %}<span class="{% if v == 'SELECTED' %}s{% elif v == 'REJECTED' %}r{% endif %}"></span>{% endfor %}
+                    </div>
+                    <div class="foot">
+                        <span>{{ c.current_stage }}</span>
+                        <span>
+                            {% if c.offered_salary is not None %}Offered <b>&#8377;{{ c.offered_salary|inr }}</b>
+                            {% elif c.expected_salary is not None %}Expects <b>&#8377;{{ c.expected_salary|inr }}</b>{% endif %}
+                            {% if c.date_of_joining %} &middot; DOJ <b>{{ c.date_of_joining|date:"d M" }}</b>{% endif %}
+                        </span>
+                    </div>
+                </a>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if page_obj.has_other_pages %}
+            <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+                <div class="small text-muted">Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }}</div>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ page_obj.previous_page_number }}">&laquo;</a></li>
+                    {% endif %}
+                    <li class="page-item active"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?{{ querystring }}{% if querystring %}&{% endif %}page={{ page_obj.next_page_number }}">&raquo;</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+
+            {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-person-lines-fill fs-1 d-block mb-2"></i>
+                    {% if filtered %}No candidates match this filter.{% else %}No candidates yet.{% endif %}
+                    {% if can_add and not filtered %}<br>Use <strong>Add Candidate</strong> when an agency shares a profile.{% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if agency_summary %}
+    <div class="card border-0 shadow-sm rec-list-card rounded-14">
+        <div class="card-body p-4">
+            <h3 class="h6 mb-3"><i class="bi bi-bar-chart me-2"></i>Agency-wise performance{% if filtered %} (for this filter){% endif %}</h3>
+            <div class="table-responsive">
+                <table class="table rec-summary mb-0">
+                    <thead>
+                        <tr>
+                            <th>Agency</th>
+                            <th class="text-end">Profiles</th>
+                            <th class="text-end">Cleared screening</th>
+                            <th class="text-end">Cleared round 2</th>
+                            <th class="text-end">Offers</th>
+                            <th class="text-end">Joined</th>
+                            <th class="text-end">Joining rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for r in agency_summary %}
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="?agency={% if r.agency_id %}{{ r.agency_id }}{% else %}direct{% endif %}" class="rec-link">{{ r.name }}</a>
+                            </td>
+                            <td class="text-end">{{ r.profiles }}</td>
+                            <td class="text-end">{{ r.shortlisted }}</td>
+                            <td class="text-end">{{ r.final_round }}</td>
+                            <td class="text-end">{{ r.offers }}</td>
+                            <td class="text-end fw-semibold text-success">{{ r.joined }}</td>
+                            <td class="text-end">{{ r.join_rate }}%</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'app/js/pages/recruitment_list.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'app/css/components/recruitment.css' %}">
+<link rel="stylesheet" href="{% static 'app/css/pages/recruitment_list.css' %}">
+{% endblock %}

@@ -1,0 +1,58 @@
+/* Page styles: templates/app/employee_self_dashboard.html */
+.wfh-portal { display: grid; gap: 20px; }
+.wfh-portal .clock-card, .wfh-portal .apply-card {
+    background: var(--w-paper); border: 1px solid var(--w-line); border-radius: 18px; padding: 24px 26px;
+}
+.wfh-portal .clock-card { border-top: 4px solid var(--w-forest); }
+.wfh-portal h3 { font-size: 19px; font-weight: 600; margin: 0 0 2px; }
+.wfh-portal .clock-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 22px 0 18px; flex-wrap: wrap; }
+.wfh-portal .clock-time { font-size: 64px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; color: var(--w-ink); }
+.wfh-portal .clock-time .sec { font-size: 26px; color: var(--w-ink-3); margin-left: 4px; letter-spacing: 0; }
+.wfh-portal .clock-state { margin-top: 10px; color: var(--w-ink-2); font-size: 15px; max-width: 46ch; }
+.wfh-portal .punch-form { margin: 0; }
+.wfh-portal .punch {
+    width: 132px; height: 132px; border-radius: 50%; border: 0; color: #fff; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    font-family: var(--w-display); font-weight: 600; font-size: 16px;
+    transition: transform .12s ease, background-color .15s ease;
+}
+.wfh-portal .punch i { font-size: 40px; line-height: 1; }
+.wfh-portal .punch.is-in { background: var(--w-forest); box-shadow: 0 0 0 8px var(--w-forest-tint); }
+.wfh-portal .punch.is-in:hover { background: var(--w-forest-deep); }
+.wfh-portal .punch.is-out { background: var(--w-brick); box-shadow: 0 0 0 8px var(--w-brick-tint); }
+.wfh-portal .punch.is-out:hover { background: #8f362e; }
+.wfh-portal .punch:active { transform: scale(.97); }
+.wfh-portal .punch:focus-visible { outline: 3px solid rgba(14, 24, 48, .45); outline-offset: 10px; }
+.wfh-portal .punch[disabled] { opacity: .7; cursor: progress; }
+.wfh-portal .clock-ribbon { padding: 4px 2px 0; }
+.wfh-portal .note-form { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--w-line); }
+.wfh-portal .note-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.wfh-portal .clock-foot { margin: 18px 0 0; font-size: 13px; color: var(--w-ink-3); }
+.wfh-portal .recent { margin-top: 16px; border-top: 1px solid var(--w-line); padding-top: 14px; }
+.wfh-portal .recent summary { cursor: pointer; font-weight: 600; color: var(--w-ink-2); }
+.wfh-portal .recent-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.wfh-portal .recent-list li {
+    display: grid; grid-template-columns: 70px 130px minmax(180px, 1fr) minmax(0, 1.2fr);
+    gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--w-line);
+}
+.wfh-portal .recent-list li:last-child { border-bottom: 0; }
+.wfh-portal .recent-day { display: flex; flex-direction: column; }
+.wfh-portal .recent-ribbon .ribbon { min-width: 0; }
+
+.wfh-portal .apply-card p { margin: 0 0 16px; }
+.wfh-portal .apply-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: start; }
+.wfh-portal .apply-wide { grid-column: 1 / -1; }
+.wfh-portal .request-list { list-style: none; padding: 0; margin: 20px 0 0; border-top: 1px solid var(--w-line); }
+.wfh-portal .request-list li { display: flex; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--w-line); flex-wrap: wrap; }
+.wfh-portal .request-list li .w-status { margin-left: auto; }
+
+@media (max-width: 767px) {
+    .wfh-portal .clock-card, .wfh-portal .apply-card { padding: 20px 18px; border-radius: 16px; }
+    .wfh-portal .clock-row { flex-direction: column; align-items: stretch; text-align: center; }
+    .wfh-portal .clock-time { font-size: 52px; }
+    .wfh-portal .clock-state { margin-left: auto; margin-right: auto; }
+    .wfh-portal .punch-form { display: flex; justify-content: center; }
+    .wfh-portal .recent-list li { grid-template-columns: 1fr 1fr; }
+    .wfh-portal .recent-ribbon, .wfh-portal .recent-list .w-note { grid-column: 1 / -1; }
+    .wfh-portal .apply-grid { grid-template-columns: 1fr; }
+}
